@@ -16,10 +16,15 @@ import {
   FileText,
   Square,
   Lock,
+  MoreVertical,
+  Trash2,
+  Eraser,
+  UserX,
 } from 'lucide-react';
 import { Avatar } from '../ui/Avatar';
 import { Bubble } from '../ui/Bubble';
 import { Button } from '../ui/Button';
+import { Modal } from '../ui/Modal';
 import { useAppStore } from '../../store/useAppStore';
 import { STICKERS } from '../../data/seed';
 import { disappearingLabel, formatLastSeen } from '../../utils/format';
@@ -47,6 +52,9 @@ export const ChatViewPane: React.FC = () => {
   const deleteMessageForEveryone = useAppStore((s) => s.deleteMessageForEveryone);
   const emitTyping = useAppStore((s) => s.emitTyping);
   const updateConversation = useAppStore((s) => s.updateConversation);
+  const deleteConversation = useAppStore((s) => s.deleteConversation);
+  const clearChatMessages = useAppStore((s) => s.clearChatMessages);
+  const deleteContact = useAppStore((s) => s.deleteContact);
   const startCall = useAppStore((s) => s.startCall);
   const pushToast = useAppStore((s) => s.pushToast);
 
@@ -54,6 +62,8 @@ export const ChatViewPane: React.FC = () => {
   const [showStickers, setShowStickers] = useState(false);
   const [showAttachMenu, setShowAttachMenu] = useState(false);
   const [showTimerMenu, setShowTimerMenu] = useState(false);
+  const [showChatMenu, setShowChatMenu] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'delete-chat' | 'delete-contact' | null>(null);
   const [recording, setRecording] = useState(false);
   const [recordSec, setRecordSec] = useState(0);
 
@@ -266,6 +276,17 @@ export const ChatViewPane: React.FC = () => {
           >
             <Info className="w-[18px] h-[18px]" />
           </button>
+          <button
+            type="button"
+            aria-label="Chat actions"
+            onClick={() => {
+              setShowChatMenu((p) => !p);
+              setShowTimerMenu(false);
+            }}
+            className="min-h-[42px] min-w-[42px] rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-white/10 cursor-pointer"
+          >
+            <MoreVertical className="w-[18px] h-[18px]" />
+          </button>
 
           <AnimatePresence>
             {showTimerMenu && (
@@ -302,8 +323,86 @@ export const ChatViewPane: React.FC = () => {
               </motion.div>
             )}
           </AnimatePresence>
+
+          <AnimatePresence>
+            {showChatMenu && (
+              <motion.div
+                initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 4, scale: 0.96 }}
+                className="absolute right-0 top-12 z-30 w-52 rounded-2xl p-1.5 bg-white dark:bg-[#0f1c15] border border-slate-200/80 dark:border-white/10 shadow-2xl space-y-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearChatMessages(conv.id);
+                    setShowChatMenu(false);
+                  }}
+                  className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <Eraser className="w-4 h-4" />
+                  <span>Clear messages</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowChatMenu(false);
+                    setConfirmAction('delete-chat');
+                  }}
+                  className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Delete chat</span>
+                </button>
+                {conv.type === 'direct' && otherId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowChatMenu(false);
+                      setConfirmAction('delete-contact');
+                    }}
+                    className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                  >
+                    <UserX className="w-4 h-4" />
+                    <span>Delete contact</span>
+                  </button>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </header>
+
+      <Modal
+        open={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        title={confirmAction === 'delete-contact' ? 'Delete contact?' : 'Delete chat?'}
+        subtitle={
+          confirmAction === 'delete-contact'
+            ? `Remove ${title} from your contacts and delete this conversation.`
+            : `Permanently remove "${title}" and its messages from this device.`
+        }
+      >
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setConfirmAction(null)}>
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              if (confirmAction === 'delete-contact' && otherId) {
+                deleteContact(otherId);
+              } else if (confirmAction === 'delete-chat') {
+                deleteConversation(conv.id);
+              }
+              setConfirmAction(null);
+            }}
+          >
+            <Trash2 className="w-4 h-4" />
+            {confirmAction === 'delete-contact' ? 'Delete contact' : 'Delete chat'}
+          </Button>
+        </div>
+      </Modal>
 
       {/* Message list */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-5">

@@ -39,6 +39,50 @@ import { socketManager, type EncryptedWireEnvelope } from '../services/socket';
 import { staticBackend } from '../services/staticBackend';
 
 const PREFS_KEY = 'meetup_tla_prefs_v1';
+const CUSTOM_CONTACTS_KEY = 'meetup_tla_custom_contacts_v1';
+const DELETED_CONTACTS_KEY = 'meetup_tla_deleted_contacts_v1';
+const DELETED_CONVS_KEY = 'meetup_tla_deleted_convs_v1';
+
+function readJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) return JSON.parse(raw) as T;
+  } catch {
+    // Ignore storage parse error
+  }
+  return fallback;
+}
+
+function writeJson(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota
+  }
+}
+
+function buildInitialUsers(): Record<string, UserProfile> {
+  const deleted = new Set(readJson<string[]>(DELETED_CONTACTS_KEY, []));
+  const custom = readJson<UserProfile[]>(CUSTOM_CONTACTS_KEY, []);
+  const map: Record<string, UserProfile> = {};
+  for (const [id, u] of Object.entries(SEED_USERS)) {
+    if (!deleted.has(id)) map[id] = u;
+  }
+  for (const u of custom) {
+    if (!deleted.has(u.id)) map[u.id] = u;
+  }
+  return map;
+}
+
+function buildInitialConversations(): Conversation[] {
+  const deletedConvs = new Set(readJson<string[]>(DELETED_CONVS_KEY, []));
+  const deletedContacts = new Set(readJson<string[]>(DELETED_CONTACTS_KEY, []));
+  return SEED_CONVERSATIONS.filter((c) => {
+    if (deletedConvs.has(c.id)) return false;
+    if (c.type === 'direct' && c.memberIds.some((id) => deletedContacts.has(id))) return false;
+    return true;
+  });
+}
 
 function loadSavedPrefs(): { mode: ThemeMode; accent: AccentThemeId } {
   try {
@@ -144,11 +188,24 @@ interface AppState {
   updateCurrentProfile: (updates: Partial<UserProfile>) => void;
   signOut: () => void;
 
-  // Socket & Messaging
+  // Socket, Messaging & Contacts
   initSocket: () => void;
   selectConversation: (convId: string) => void;
   createConversation: (title: string, memberIds: string[], type: 'direct' | 'group' | 'broadcast') => void;
   updateConversation: (convId: string, updates: Partial<Conversation>) => void;
+  deleteConversation: (convId: string) => void;
+  deleteAllConversations: () => void;
+  clearChatMessages: (convId: string) => void;
+  addContact: (input: {
+    name: string;
+    phone: string;
+    email?: string;
+    country?: string;
+    about?: string;
+    avatarUrl?: string;
+    startChat?: boolean;
+  }) => UserProfile;
+  deleteContact: (userId: string) => void;
   sendMessage: (text: string, type?: MessageType, attachment?: MessageAttachment) => Promise<void>;
   toggleReaction: (convId: string, messageId: string, emoji: string) => void;
   deleteMessageForEveryone: (convId: string, messageId: string) => void;
@@ -191,13 +248,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     defaultDisappearingSec: 0,
   },
 
-  users: { ...SEED_USERS },
+  users: buildInitialUsers(),
   peerKeyBundles: {},
   onlineUserIds: ['user-maya', 'user-david', 'user-sofia'],
   typingByConv: {},
 
-  conversations: SEED_CONVERSATIONS,
-  activeConversationId: 'conv-maya-david',
+  conversations: buildInitialConversations(),
+  activeConversationId: buildInitialConversations()[0]?.id || null,
   messagesByConv: SEED_MESSAGES,
   searchQuery: '',
   chatFilter: 'all',
@@ -627,6 +684,142 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((s) => ({
       conversations: s.conversations.map((c) => (c.id === convId ? { ...c, ...updates } : c)),
     }));
+  },
+
+  deleteConversation: (convId) => {
+    const deleted = new Set(readJson<string[]>(DELETED_CONVS_KEY, []));
+    deleted.add(convId);
+    writeJson(DELETED_CONVS_KEY, Array.from(deleted));
+
+    set((s) => {
+      const nextConvs = s.conversations.filter((c) => c.id !== convId);
+      const nextMsgs = { ...s.messagesByConv };
+      delete nextMsgs[convId];
+      const nextActive =
+        s.activeConversationId === convId ? nextConvs[0]?.id || null : s.activeConversationId;
+      return {
+        conversations: nextConvs,
+        messagesByConv: nextMsgs,
+        activeConversationId: nextActive,
+        showContactDrawer: s.activeConversationId === convId ? false : s.showContactDrawer,
+        mobileView: s.activeConversationId === convId ? 'list' : s.mobileView,
+      };
+    });
+    get().pushToast({ title: 'Chat deleted', tone: 'warning' });
+  },
+
+  deleteAllConversations: () => {
+    const current = get().conversations;
+    const deleted = new Set(readJson<string[]>(DELETED_CONVS_KEY, []));
+    current.forEach((c) => deleted.add(c.id));
+    writeJson(DELETED_CONVS_KEY, Array.from(deleted));
+
+    set({
+      conversations: [],
+      messagesByConv: {},
+      activeConversationId: null,
+      showContactDrawer: false,
+      mobileView: 'list',
+      replyingTo: null,
+      editingMessage: null,
+    });
+    get().pushToast({ title: 'All chats deleted', tone: 'warning' });
+  },
+
+  clearChatMessages: (convId) => {
+    set((s) => ({
+      messagesByConv: {
+        ...s.messagesByConv,
+        [convId]: [],
+      },
+      conversations: s.conversations.map((c) =>
+        c.id === convId ? { ...c, unreadCount: 0, updatedAt: Date.now() } : c
+      ),
+      replyingTo: null,
+      editingMessage: null,
+    }));
+    get().pushToast({ title: 'Messages cleared', tone: 'info' });
+  },
+
+  addContact: (input) => {
+    const id = `contact-${crypto.randomUUID().slice(0, 8)}`;
+    const contact: UserProfile = {
+      id,
+      name: input.name.trim(),
+      phone: input.phone.trim(),
+      email: input.email?.trim() || undefined,
+      country: input.country?.trim() || 'Qatar',
+      about: input.about?.trim() || 'Added to your encrypted contacts.',
+      avatarUrl: input.avatarUrl || '',
+      accountRole: 'member',
+      approvalStatus: 'approved',
+      verified: false,
+      lastSeen: Date.now(),
+    };
+    const custom = readJson<UserProfile[]>(CUSTOM_CONTACTS_KEY, []);
+    custom.unshift(contact);
+    writeJson(CUSTOM_CONTACTS_KEY, custom);
+
+    set((s) => ({
+      users: { ...s.users, [contact.id]: contact },
+    }));
+
+    if (input.startChat) {
+      get().createConversation(contact.name, [contact.id], 'direct');
+    }
+    get().pushToast({ title: `${contact.name} added to contacts`, tone: 'success' });
+    return contact;
+  },
+
+  deleteContact: (userId) => {
+    const target = get().users[userId];
+    if (!target || userId === get().currentUser?.id) return;
+
+    const deletedContacts = new Set(readJson<string[]>(DELETED_CONTACTS_KEY, []));
+    deletedContacts.add(userId);
+    writeJson(DELETED_CONTACTS_KEY, Array.from(deletedContacts));
+
+    const custom = readJson<UserProfile[]>(CUSTOM_CONTACTS_KEY, []).filter((c) => c.id !== userId);
+    writeJson(CUSTOM_CONTACTS_KEY, custom);
+
+    const deletedConvs = new Set(readJson<string[]>(DELETED_CONVS_KEY, []));
+
+    set((s) => {
+      const nextUsers = { ...s.users };
+      delete nextUsers[userId];
+
+      const nextConvs = s.conversations
+        .filter((c) => {
+          if (c.type === 'direct' && c.memberIds.includes(userId)) {
+            deletedConvs.add(c.id);
+            return false;
+          }
+          return true;
+        })
+        .map((c) =>
+          c.memberIds.includes(userId)
+            ? { ...c, memberIds: c.memberIds.filter((id) => id !== userId) }
+            : c
+        );
+
+      writeJson(DELETED_CONVS_KEY, Array.from(deletedConvs));
+
+      const nextMsgs = { ...s.messagesByConv };
+      deletedConvs.forEach((cid) => {
+        delete nextMsgs[cid];
+      });
+
+      const activeStillExists = nextConvs.some((c) => c.id === s.activeConversationId);
+      return {
+        users: nextUsers,
+        conversations: nextConvs,
+        messagesByConv: nextMsgs,
+        activeConversationId: activeStillExists ? s.activeConversationId : nextConvs[0]?.id || null,
+        showContactDrawer: activeStillExists ? s.showContactDrawer : false,
+        mobileView: activeStillExists ? s.mobileView : 'list',
+      };
+    });
+    get().pushToast({ title: `${target.name} removed from contacts`, tone: 'warning' });
   },
 
   sendMessage: async (text, type = 'text', attachment) => {

@@ -11,9 +11,14 @@ import {
   Ban,
   Flag,
   FileText,
+  Trash2,
+  Eraser,
+  UserX,
 } from 'lucide-react';
 import { Avatar } from '../ui/Avatar';
 import { Card } from '../ui/Card';
+import { Button } from '../ui/Button';
+import { Modal } from '../ui/Modal';
 import { useAppStore } from '../../store/useAppStore';
 
 export const ContactProfileDrawer: React.FC = () => {
@@ -26,11 +31,15 @@ export const ContactProfileDrawer: React.FC = () => {
   const messagesByConv = useAppStore((s) => s.messagesByConv);
   const security = useAppStore((s) => s.security);
   const updateConversation = useAppStore((s) => s.updateConversation);
+  const deleteConversation = useAppStore((s) => s.deleteConversation);
+  const clearChatMessages = useAppStore((s) => s.clearChatMessages);
+  const deleteContact = useAppStore((s) => s.deleteContact);
   const startCall = useAppStore((s) => s.startCall);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const pushToast = useAppStore((s) => s.pushToast);
 
   const [tab, setTab] = useState<'media' | 'docs'>('media');
+  const [confirmAction, setConfirmAction] = useState<'delete-chat' | 'delete-contact' | null>(null);
 
   const conv = conversations.find((c) => c.id === activeConversationId);
   if (!conv || !currentUser) return null;
@@ -209,6 +218,32 @@ export const ContactProfileDrawer: React.FC = () => {
             </button>
             <button
               type="button"
+              onClick={() => clearChatMessages(conv.id)}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
+            >
+              <Eraser className="w-4 h-4" />
+              <span>Clear messages</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmAction('delete-chat')}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Delete chat</span>
+            </button>
+            {conv.type === 'direct' && otherId && (
+              <button
+                type="button"
+                onClick={() => setConfirmAction('delete-contact')}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+              >
+                <UserX className="w-4 h-4" />
+                <span>Delete contact</span>
+              </button>
+            )}
+            <button
+              type="button"
               onClick={() =>
                 pushToast({ title: 'Report submitted', description: 'Thanks for keeping Meetup by TLA safe.', tone: 'info' })
               }
@@ -218,6 +253,38 @@ export const ContactProfileDrawer: React.FC = () => {
               <span>Report</span>
             </button>
           </div>
+
+          <Modal
+            open={Boolean(confirmAction)}
+            onClose={() => setConfirmAction(null)}
+            title={confirmAction === 'delete-contact' ? 'Delete contact?' : 'Delete chat?'}
+            subtitle={
+              confirmAction === 'delete-contact'
+                ? `Remove ${displayName} from your contacts and delete their direct chat.`
+                : `Permanently remove "${displayName}" and its messages from this device.`
+            }
+          >
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setConfirmAction(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  if (confirmAction === 'delete-contact' && otherId) {
+                    deleteContact(otherId);
+                  } else if (confirmAction === 'delete-chat') {
+                    deleteConversation(conv.id);
+                  }
+                  setConfirmAction(null);
+                  setOpen(false);
+                }}
+              >
+                <Trash2 className="w-4 h-4" />
+                {confirmAction === 'delete-contact' ? 'Delete contact' : 'Delete chat'}
+              </Button>
+            </div>
+          </Modal>
         </motion.aside>
       )}
     </AnimatePresence>

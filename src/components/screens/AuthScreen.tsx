@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   User,
   Shield,
+  KeyRound,
 } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -223,37 +224,16 @@ export const AuthScreen: React.FC = () => {
         </div>
 
         <Card tilt className="p-6 sm:p-8 space-y-5">
-          {/* Segmented mode switch */}
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-200/70 dark:bg-white/[0.06]">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setError(null);
-              }}
-              className={`min-h-[38px] text-xs font-semibold rounded-xl cursor-pointer transition-all ${
-                mode === 'register'
-                  ? 'bg-white dark:bg-[#132018] text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-500 dark:text-slate-400'
-              }`}
-            >
-              Register (No OTP)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setError(null);
-              }}
-              className={`min-h-[38px] text-xs font-semibold rounded-xl cursor-pointer transition-all ${
-                mode === 'login'
-                  ? 'bg-white dark:bg-[#132018] text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-500 dark:text-slate-400'
-              }`}
-            >
-              Existing member
-            </button>
-          </div>
+          {mode === 'register' && (
+            <div className="space-y-1 text-center">
+              <h1 className="font-display font-bold text-xl text-slate-900 dark:text-white">
+                Request membership
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Complete your profile — no OTP required.
+              </p>
+            </div>
+          )}
 
           <AnimatePresence mode="wait">
             {mode === 'register' ? (
@@ -423,14 +403,41 @@ export const AuthScreen: React.FC = () => {
                 />
 
                 <Button type="submit" size="lg" className="w-full" disabled={loading}>
-                  {loading ? 'Signing in…' : 'Sign in'}
+                  {loading ? 'Signing in…' : 'Continue'}
                 </Button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('register');
+                    setError(null);
+                  }}
+                  className="w-full text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer py-1"
+                >
+                  Back to registration
+                </button>
               </motion.form>
             )}
           </AnimatePresence>
 
-          {/* Admin Console shortcut */}
-          <div className="pt-4 border-t border-slate-200/70 dark:border-white/[0.08] flex items-center justify-end gap-2 text-xs">
+          {/* Discreet footer controls (login hidden by default) */}
+          <div className="pt-4 border-t border-slate-200/70 dark:border-white/[0.08] flex items-center justify-between gap-2 text-xs">
+            {mode === 'register' ? (
+              <button
+                type="button"
+                aria-label="Member sign in"
+                onClick={() => {
+                  setMode('login');
+                  setError(null);
+                }}
+                className="inline-flex items-center gap-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                title="Approved member access"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Approved access</span>
+              </button>
+            ) : (
+              <span />
+            )}
             <button
               type="button"
               onClick={() => signInAdmin()}
