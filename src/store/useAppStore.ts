@@ -181,7 +181,8 @@ interface AppState {
   dismissToast: (id: string) => void;
 
   // Auth & Admin bootstrapping
-  signInAdmin: () => Promise<void>;
+  openAdminGate: () => void;
+  activateAdminSession: (user: UserProfile, token: string) => Promise<void>;
   setPendingUser: (user: UserProfile | null) => void;
   setPlatformSettings: (settings: PlatformSettings) => void;
   completeAuth: (user: UserProfile, token: string, needsProfileSetup: boolean) => Promise<void>;
@@ -327,18 +328,19 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
-  signInAdmin: async () => {
-    const keys = await loadOrCreateDeviceKeys('user-admin');
+  openAdminGate: () => {
+    set({
+      screen: 'main',
+      activeTab: 'admin',
+      pendingUser: null,
+    });
+  },
+
+  activateAdminSession: async (user, token) => {
+    const keys = await loadOrCreateDeviceKeys(user.id);
     const bundle = extractPublicBundle(keys);
-    const { user, token } = staticBackend.createAdminSession();
     const adminProfile: UserProfile = {
-      id: user.id,
-      name: user.name,
-      phone: user.phone,
-      email: user.email,
-      country: user.country,
-      about: user.about,
-      avatarUrl: user.avatarUrl,
+      ...user,
       accountRole: 'admin',
       approvalStatus: 'approved',
       verified: true,
@@ -356,7 +358,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }));
     get().initSocket();
     get().pushToast({
-      title: 'Admin console ready',
+      title: 'Admin console unlocked',
       description: 'Zero-knowledge policy active: private chats remain locked.',
       tone: 'success',
     });

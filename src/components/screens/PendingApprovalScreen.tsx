@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Clock, RefreshCw, Shield, XCircle, Ban, ArrowLeft } from 'lucide-react';
+import { Clock, RefreshCw, XCircle, Ban, ArrowLeft } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Avatar } from '../ui/Avatar';
@@ -12,7 +12,6 @@ export const PendingApprovalScreen: React.FC = () => {
   const pendingUser = useAppStore((s) => s.pendingUser);
   const setPendingUser = useAppStore((s) => s.setPendingUser);
   const completeAuth = useAppStore((s) => s.completeAuth);
-  const signInAdmin = useAppStore((s) => s.signInAdmin);
   const setScreen = useAppStore((s) => s.setScreen);
   const pushToast = useAppStore((s) => s.pushToast);
 
@@ -147,11 +146,6 @@ export const PendingApprovalScreen: React.FC = () => {
                 {checking ? 'Checking status…' : 'Check approval status'}
               </Button>
             )}
-
-            <Button variant="neu" onClick={() => signInAdmin()} className="w-full">
-              <Shield className="w-4 h-4 text-rose-500" />
-              Switch to Admin Console to approve
-            </Button>
 
             <Button
               variant="ghost"

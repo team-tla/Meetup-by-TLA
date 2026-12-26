@@ -29,7 +29,7 @@ export const AuthScreen: React.FC = () => {
   const setScreen = useAppStore((s) => s.setScreen);
   const setPendingUser = useAppStore((s) => s.setPendingUser);
   const completeAuth = useAppStore((s) => s.completeAuth);
-  const signInAdmin = useAppStore((s) => s.signInAdmin);
+  const openAdminGate = useAppStore((s) => s.openAdminGate);
   const pushToast = useAppStore((s) => s.pushToast);
 
   const [mode, setMode] = useState<'register' | 'login'>('register');
@@ -440,11 +440,13 @@ export const AuthScreen: React.FC = () => {
             )}
             <button
               type="button"
-              onClick={() => signInAdmin()}
-              className="inline-flex items-center gap-1.5 font-semibold text-rose-500 hover:underline cursor-pointer"
+              onClick={() => openAdminGate()}
+              aria-label="Administrator access"
+              className="inline-flex items-center gap-1 text-slate-400 hover:text-rose-500 cursor-pointer"
+              title="Protected admin sign-in"
             >
               <Shield className="w-3.5 h-3.5" />
-              <span>Open Admin Console</span>
+              <span>Admin</span>
             </button>
           </div>
         </Card>

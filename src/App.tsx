@@ -125,6 +125,10 @@ export default function App() {
   }, [security.privacyShield, security.pinEnabled, screen, setAppBlurred, setLocked]);
 
   const showMobileBottomNav = !(activeTab === 'chats' && mobileView === 'chat');
+  const isAdminUser = currentUser?.accountRole === 'admin';
+  const visibleNavItems = isAdminUser
+    ? NAV_ITEMS
+    : NAV_ITEMS.filter((item) => item.id !== 'admin');
 
   return (
     <MotionConfig reducedMotion="user">
@@ -154,7 +158,7 @@ export default function App() {
               </button>
 
               <nav className="flex flex-col items-center gap-2">
-                {NAV_ITEMS.map((item) => {
+                {visibleNavItems.map((item) => {
                   const Icon = item.icon;
                   const active = activeTab === item.id;
                   return (
@@ -250,9 +254,11 @@ export default function App() {
             {showMobileBottomNav && (
               <nav
                 aria-label="Mobile navigation"
-                className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-16 px-1.5 grid grid-cols-6 items-center bg-white/92 dark:bg-[#0a130e]/92 backdrop-blur-xl border-t border-slate-200/80 dark:border-white/[0.08]"
+                className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 h-16 px-1.5 grid ${
+                  isAdminUser ? 'grid-cols-6' : 'grid-cols-5'
+                } items-center bg-white/92 dark:bg-[#0a130e]/92 backdrop-blur-xl border-t border-slate-200/80 dark:border-white/[0.08]`}
               >
-                {NAV_ITEMS.map((item) => {
+                {visibleNavItems.map((item) => {
                   const Icon = item.icon;
                   const active = activeTab === item.id;
                   return (

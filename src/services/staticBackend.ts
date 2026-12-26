@@ -1,4 +1,3 @@
-import { ASSETS } from '../data/seed';
 import type {
   AdminUserRecord,
   ApprovalStatus,
@@ -6,9 +5,10 @@ import type {
   UserRole,
 } from '../types';
 
-const USERS_KEY = 'meetup_tla_static_users_v1';
-const SETTINGS_KEY = 'meetup_tla_static_settings_v1';
-const CHANNEL_NAME = 'meetup_tla_static_sync_v1';
+const USERS_KEY = 'meetup_tla_static_users_v2';
+const SETTINGS_KEY = 'meetup_tla_static_settings_v2';
+const ADMIN_AUTH_KEY = 'meetup_tla_admin_auth_v1';
+const CHANNEL_NAME = 'meetup_tla_static_sync_v2';
 
 export type StaticSyncEvent =
   | { type: 'registration:submitted'; user: AdminUserRecord }
@@ -16,6 +16,12 @@ export type StaticSyncEvent =
   | { type: 'user:updated'; user: AdminUserRecord }
   | { type: 'user:deleted'; userId: string }
   | { type: 'platform:settings'; settings: PlatformSettings };
+
+interface StoredAdminAuth {
+  email: string;
+  passcodeHash: string;
+  updatedAt: number;
+}
 
 export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   requireAdminApproval: true,
@@ -26,109 +32,17 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   defaultDisappearingSec: 0,
 };
 
-function createSeedUsers(): AdminUserRecord[] {
-  const now = Date.now();
-  return [
-    {
-      id: 'user-admin',
-      name: 'TLA Admin',
-      email: 'admin@thelizardarmy.com',
-      phone: '+974 4400 0000',
-      country: 'Qatar',
-      about: 'Platform administrator. Private chats remain strictly inaccessible.',
-      avatarUrl: ASSETS.shieldHero,
-      accountRole: 'admin',
-      approvalStatus: 'approved',
-      createdAt: now - 30 * 86_400_000,
-      lastSeen: now,
-      online: true,
-    },
-    {
-      id: 'user-pending-nadia',
-      name: 'Nadia Al-Thani',
-      email: 'nadia@thelizardarmy.com',
-      phone: '+974 5512 3456',
-      country: 'Qatar',
-      about: 'Requesting access to Meetup by TLA.',
-      avatarUrl: ASSETS.sofia,
-      accountRole: 'member',
-      approvalStatus: 'pending',
-      createdAt: now - 12 * 60_000,
-      lastSeen: now - 12 * 60_000,
-      online: false,
-    },
-    {
-      id: 'user-maya',
-      name: 'Maya Lin',
-      email: 'maya@thelizardarmy.com',
-      phone: '+974 5012 4401',
-      country: 'Qatar',
-      about: 'Security architecture at TLA. Always verifying safety numbers.',
-      avatarUrl: ASSETS.maya,
-      accountRole: 'member',
-      approvalStatus: 'approved',
-      createdAt: now - 14 * 86_400_000,
-      lastSeen: now - 2 * 60_000,
-      online: true,
-    },
-    {
-      id: 'user-david',
-      name: 'David Okafor',
-      email: 'david@thelizardarmy.com',
-      phone: '+971 50 555 0198',
-      country: 'United Arab Emirates',
-      about: 'Building calm, private tools for teams and families.',
-      avatarUrl: ASSETS.david,
-      accountRole: 'moderator',
-      approvalStatus: 'approved',
-      createdAt: now - 10 * 86_400_000,
-      lastSeen: now - 5 * 60_000,
-      online: true,
-    },
-    {
-      id: 'user-sofia',
-      name: 'Sofia Morales',
-      email: 'sofia@thelizardarmy.com',
-      phone: '+966 55 555 0174',
-      country: 'Saudi Arabia',
-      about: 'Interaction & spatial motion systems.',
-      avatarUrl: ASSETS.sofia,
-      accountRole: 'member',
-      approvalStatus: 'approved',
-      createdAt: now - 7 * 86_400_000,
-      lastSeen: now - 18 * 60_000,
-      online: false,
-    },
-    {
-      id: 'user-kenji',
-      name: 'Kenji Sato',
-      email: 'kenji@thelizardarmy.com',
-      phone: '+965 5555 0129',
-      country: 'Kuwait',
-      about: 'Applied cryptography and Signal protocol reviews.',
-      avatarUrl: ASSETS.kenji,
-      accountRole: 'member',
-      approvalStatus: 'approved',
-      createdAt: now - 5 * 86_400_000,
-      lastSeen: now - 42 * 60_000,
-      online: false,
-    },
-  ];
-}
-
 function readUsers(): AdminUserRecord[] {
   try {
     const raw = localStorage.getItem(USERS_KEY);
-    if (raw) {
+    if (raw !== null) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch {
-    // Fall back to defaults
+    // Fall back to empty list
   }
-  const seeded = createSeedUsers();
-  writeUsers(seeded);
-  return seeded;
+  return [];
 }
 
 function writeUsers(users: AdminUserRecord[]): void {
@@ -157,6 +71,35 @@ function writeSettings(settings: PlatformSettings): void {
   } catch {
     // Ignore storage quota errors
   }
+}
+
+function readAdminAuth(): StoredAdminAuth | null {
+  try {
+    const raw = localStorage.getItem(ADMIN_AUTH_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as StoredAdminAuth;
+      if (parsed?.email && parsed?.passcodeHash) return parsed;
+    }
+  } catch {
+    // Not configured yet
+  }
+  return null;
+}
+
+function writeAdminAuth(auth: StoredAdminAuth): void {
+  try {
+    localStorage.setItem(ADMIN_AUTH_KEY, JSON.stringify(auth));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+async function hashPasscode(email: string, passcode: string): Promise<string> {
+  const input = new TextEncoder().encode(`${email.trim().toLowerCase()}::${passcode}`);
+  const digest = await crypto.subtle.digest('SHA-256', input);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 let channel: BroadcastChannel | null = null;
@@ -202,6 +145,7 @@ export const staticBackend = {
       if (e.key === USERS_KEY) {
         const users = readUsers();
         if (users[0]) listener({ type: 'user:updated', user: users[0] });
+        else listener({ type: 'user:deleted', userId: '' });
       }
     };
     window.addEventListener('storage', onStorage);
@@ -209,6 +153,100 @@ export const staticBackend = {
       listeners.delete(listener);
       window.removeEventListener('storage', onStorage);
     };
+  },
+
+  isAdminConfigured(): boolean {
+    return readAdminAuth() !== null;
+  },
+
+  getAdminEmail(): string | null {
+    return readAdminAuth()?.email || null;
+  },
+
+  async setupAdmin(email: string, passcode: string): Promise<{ user: AdminUserRecord; token: string }> {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error('Enter a valid administrator email address.');
+    }
+    if (passcode.trim().length < 6) {
+      throw new Error('Choose an admin passcode of at least 6 characters.');
+    }
+    const existing = readAdminAuth();
+    if (existing) {
+      throw new Error('Administrator account is already configured. Please sign in with your passcode.');
+    }
+    const passcodeHash = await hashPasscode(cleanEmail, passcode);
+    writeAdminAuth({ email: cleanEmail, passcodeHash, updatedAt: Date.now() });
+
+    const users = readUsers().filter((u) => u.id !== 'user-admin');
+    const admin: AdminUserRecord = {
+      id: 'user-admin',
+      name: 'TLA Admin',
+      email: cleanEmail,
+      phone: '+974 4400 0000',
+      country: 'Qatar',
+      about: 'Platform administrator. Private chats remain strictly inaccessible.',
+      avatarUrl: '',
+      accountRole: 'admin',
+      approvalStatus: 'approved',
+      createdAt: Date.now(),
+      lastSeen: Date.now(),
+      online: true,
+    };
+    users.unshift(admin);
+    writeUsers(users);
+    return { user: admin, token: makeLocalToken(admin.id, 'admin') };
+  },
+
+  async verifyAdminLogin(email: string, passcode: string): Promise<{ user: AdminUserRecord; token: string }> {
+    const stored = readAdminAuth();
+    if (!stored) {
+      throw new Error('Admin passcode is not configured yet.');
+    }
+    const cleanEmail = email.trim().toLowerCase();
+    const passcodeHash = await hashPasscode(cleanEmail, passcode);
+    if (cleanEmail !== stored.email || passcodeHash !== stored.passcodeHash) {
+      throw new Error('Invalid administrator email or passcode.');
+    }
+
+    const users = readUsers();
+    let admin = users.find((u) => u.id === 'user-admin');
+    if (!admin) {
+      admin = {
+        id: 'user-admin',
+        name: 'TLA Admin',
+        email: stored.email,
+        phone: '+974 4400 0000',
+        country: 'Qatar',
+        about: 'Platform administrator. Private chats remain strictly inaccessible.',
+        avatarUrl: '',
+        accountRole: 'admin',
+        approvalStatus: 'approved',
+        createdAt: Date.now(),
+        lastSeen: Date.now(),
+        online: true,
+      };
+      users.unshift(admin);
+    } else {
+      admin.online = true;
+      admin.lastSeen = Date.now();
+    }
+    writeUsers(users);
+    return { user: admin, token: makeLocalToken(admin.id, 'admin') };
+  },
+
+  async changeAdminPasscode(currentPasscode: string, newPasscode: string): Promise<void> {
+    const stored = readAdminAuth();
+    if (!stored) throw new Error('Admin account is not set up yet.');
+    const currentHash = await hashPasscode(stored.email, currentPasscode);
+    if (currentHash !== stored.passcodeHash) {
+      throw new Error('Current passcode is incorrect.');
+    }
+    if (newPasscode.trim().length < 6) {
+      throw new Error('New passcode must be at least 6 characters.');
+    }
+    const nextHash = await hashPasscode(stored.email, newPasscode);
+    writeAdminAuth({ email: stored.email, passcodeHash: nextHash, updatedAt: Date.now() });
   },
 
   getSettings(): PlatformSettings {
@@ -285,7 +323,7 @@ export const staticBackend = {
     );
     if (existing) {
       if (existing.approvalStatus === 'approved') {
-        throw new Error('An approved account with this email or mobile number already exists. Sign in as an existing member.');
+        throw new Error('An approved account with this email or mobile number already exists.');
       }
       return { user: existing, status: existing.approvalStatus };
     }
@@ -299,12 +337,12 @@ export const staticBackend = {
       phone: input.phone.trim().slice(0, 32),
       country: input.country.trim().slice(0, 48),
       about: 'Private by design. Connected by heart.',
-      avatarUrl: input.avatarUrl || ASSETS.maya,
+      avatarUrl: input.avatarUrl || '',
       accountRole: 'member',
       approvalStatus: status,
       createdAt: now,
       lastSeen: now,
-      online: true,
+      online: status === 'approved',
     };
 
     users.unshift(user);
@@ -324,12 +362,13 @@ export const staticBackend = {
     const users = readUsers();
     const user = users.find(
       (u) =>
-        u.email.toLowerCase() === trimmed ||
-        (phoneDigits.length >= 6 && normalizePhone(u.phone) === phoneDigits)
+        u.id !== 'user-admin' &&
+        (u.email.toLowerCase() === trimmed ||
+          (phoneDigits.length >= 6 && normalizePhone(u.phone) === phoneDigits))
     );
 
     if (!user) {
-      return { ok: false, error: 'No account found with that email or mobile number. Please register first.' };
+      return { ok: false, error: 'No approved member found with that email or mobile number.' };
     }
     if (user.approvalStatus !== 'approved') {
       return {
@@ -363,17 +402,6 @@ export const staticBackend = {
       user,
       token: user.approvalStatus === 'approved' ? makeLocalToken(user.id, user.accountRole) : undefined,
     };
-  },
-
-  createAdminSession(): { user: AdminUserRecord; token: string } {
-    const users = readUsers();
-    let admin = users.find((u) => u.id === 'user-admin');
-    if (!admin) {
-      admin = createSeedUsers()[0];
-      users.unshift(admin);
-      writeUsers(users);
-    }
-    return { user: admin, token: makeLocalToken(admin.id, 'admin') };
   },
 
   updateUser(id: string, updates: Partial<AdminUserRecord>): AdminUserRecord {
@@ -419,11 +447,14 @@ export const staticBackend = {
   },
 
   deleteUser(id: string): void {
-    if (id === 'user-admin') {
-      throw new Error('Cannot delete the primary admin account.');
-    }
     const users = readUsers().filter((u) => u.id !== id);
     writeUsers(users);
     emitEvent({ type: 'user:deleted', userId: id });
+  },
+
+  deleteAllNonAdminUsers(): void {
+    const users = readUsers().filter((u) => u.id === 'user-admin');
+    writeUsers(users);
+    emitEvent({ type: 'user:deleted', userId: '*' });
   },
 };

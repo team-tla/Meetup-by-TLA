@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, ChevronLeft, Lock, PhoneCall, Shield, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ChevronLeft, Lock, PhoneCall, ShieldCheck } from 'lucide-react';
 import { Shield3D } from '../ui/Shield3D';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -43,7 +43,6 @@ const SLIDES = [
 export const SplashOnboarding: React.FC = () => {
   const [slideIndex, setSlideIndex] = useState(0);
   const setScreen = useAppStore((s) => s.setScreen);
-  const signInAdmin = useAppStore((s) => s.signInAdmin);
   const accent = useAppStore((s) => s.accentTheme);
   const theme = getAccentTheme(accent);
 
@@ -123,15 +122,11 @@ export const SplashOnboarding: React.FC = () => {
               </motion.div>
             </AnimatePresence>
 
-            {/* Primary & secondary CTAs */}
+            {/* Primary CTA */}
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Button size="lg" variant="primary" onClick={() => setScreen('auth')}>
                 Get started
                 <ArrowRight className="w-4 h-4" />
-              </Button>
-              <Button size="lg" variant="neu" onClick={() => signInAdmin()}>
-                <Shield className="w-4 h-4 text-[#d00000] dark:text-red-300" />
-                Admin Console
               </Button>
             </div>
 
@@ -198,7 +193,7 @@ export const SplashOnboarding: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="mt-5 flex items-center justify-between gap-3">
                 <div>
                   <p className="font-display font-semibold text-sm text-slate-900 dark:text-white">
                     Protected by Admin Approval
@@ -207,14 +202,7 @@ export const SplashOnboarding: React.FC = () => {
                     Register with name, number, email & photo — no OTP needed
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => signInAdmin()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-xl bg-[#d00000]/15 text-[#d00000] dark:text-red-300 border border-[#d00000]/25 hover:bg-[#d00000]/25 cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <Shield className="w-3.5 h-3.5" />
-                  Admin
-                </button>
+                <ShieldCheck className="w-5 h-5 text-[var(--accent)] shrink-0" />
               </div>
             </Card>
           </div>

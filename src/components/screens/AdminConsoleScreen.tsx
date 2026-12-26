@@ -12,6 +12,9 @@ import {
   RefreshCw,
   Lock,
   Save,
+  KeyRound,
+  LogOut,
+  ArrowLeft,
 } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -28,11 +31,23 @@ import { formatShortTime } from '../../utils/format';
 
 export const AdminConsoleScreen: React.FC = () => {
   const currentUser = useAppStore((s) => s.currentUser);
-  const signInAdmin = useAppStore((s) => s.signInAdmin);
+  const activateAdminSession = useAppStore((s) => s.activateAdminSession);
+  const setScreen = useAppStore((s) => s.setScreen);
+  const signOut = useAppStore((s) => s.signOut);
   const setPlatformSettings = useAppStore((s) => s.setPlatformSettings);
   const setAccentTheme = useAppStore((s) => s.setAccentTheme);
   const setDefaultCallProfile = useAppStore((s) => s.setDefaultCallProfile);
   const pushToast = useAppStore((s) => s.pushToast);
+
+  const [adminConfigured, setAdminConfigured] = useState(() => staticBackend.isAdminConfigured());
+  const [loginEmail, setLoginEmail] = useState(() => staticBackend.getAdminEmail() || '');
+  const [loginPasscode, setLoginPasscode] = useState('');
+  const [loginConfirm, setLoginConfirm] = useState('');
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [submittingAuth, setSubmittingAuth] = useState(false);
+
+  const [currentPasscode, setCurrentPasscode] = useState('');
+  const [newPasscode, setNewPasscode] = useState('');
 
   const [tab, setTab] = useState<'approvals' | 'users' | 'settings'>('approvals');
   const [users, setUsers] = useState<AdminUserRecord[]>([]);
@@ -119,24 +134,110 @@ export const AdminConsoleScreen: React.FC = () => {
     pushToast({ title: 'Platform settings updated for all users', tone: 'success' });
   };
 
+  const handleAdminAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    setSubmittingAuth(true);
+    try {
+      if (!adminConfigured) {
+        if (loginPasscode !== loginConfirm) {
+          throw new Error('Passcodes do not match.');
+        }
+        const { user, token } = await staticBackend.setupAdmin(loginEmail, loginPasscode);
+        setAdminConfigured(true);
+        setLoginPasscode('');
+        setLoginConfirm('');
+        await activateAdminSession(user, token);
+      } else {
+        const { user, token } = await staticBackend.verifyAdminLogin(loginEmail, loginPasscode);
+        setLoginPasscode('');
+        await activateAdminSession(user, token);
+      }
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Authentication failed.');
+    } finally {
+      setSubmittingAuth(false);
+    }
+  };
+
+  const handleChangePasscode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await staticBackend.changeAdminPasscode(currentPasscode, newPasscode);
+      setCurrentPasscode('');
+      setNewPasscode('');
+      pushToast({ title: 'Admin passcode updated', tone: 'success' });
+    } catch (err) {
+      pushToast({ title: err instanceof Error ? err.message : 'Could not update passcode', tone: 'error' });
+    }
+  };
+
   if (!isAdmin) {
     return (
-      <div className="h-full flex items-center justify-center p-6">
-        <Card className="max-w-md w-full p-8 text-center space-y-5">
-          <div className="flex justify-center">
-            <BrandLogo height={30} className="text-slate-900 dark:text-white" />
-          </div>
-          <div className="space-y-2">
+      <div className="h-full w-full flex items-center justify-center p-6">
+        <Card className="max-w-md w-full p-7 space-y-5">
+          <div className="flex flex-col items-center text-center space-y-2">
+            <BrandLogo height={28} className="text-slate-900 dark:text-white" />
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-500 pt-1">
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>{adminConfigured ? 'Protected admin area' : 'First-time admin setup'}</span>
+            </div>
             <h1 className="font-display font-bold text-xl text-slate-900 dark:text-white">
-              Admin Console
+              {adminConfigured ? 'Admin sign-in' : 'Set admin passcode'}
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Sign in as a TLA administrator to approve pending registrations, manage users, and edit platform settings. Admins cannot view or decrypt private chats.
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {adminConfigured
+                ? 'Enter your administrator email and passcode to unlock the console.'
+                : 'Create your administrator email and passcode (stored securely as a SHA-256 hash) to lock the Admin Console.'}
             </p>
           </div>
-          <Button className="w-full" onClick={() => signInAdmin()}>
-            Enter Admin Console
-          </Button>
+
+          <form onSubmit={handleAdminAuth} className="space-y-3.5">
+            <Input
+              label="Administrator email"
+              type="email"
+              value={loginEmail}
+              onChange={(e) => setLoginEmail(e.target.value)}
+              placeholder="admin@thelizardarmy.com"
+              required
+            />
+            <Input
+              label={adminConfigured ? 'Passcode' : 'Create passcode (6+ characters)'}
+              type="password"
+              value={loginPasscode}
+              onChange={(e) => setLoginPasscode(e.target.value)}
+              placeholder="••••••••"
+              required
+            />
+            {!adminConfigured && (
+              <Input
+                label="Confirm passcode"
+                type="password"
+                value={loginConfirm}
+                onChange={(e) => setLoginConfirm(e.target.value)}
+                placeholder="••••••••"
+                required
+              />
+            )}
+            {loginError && <p className="text-xs text-rose-500">{loginError}</p>}
+            <Button type="submit" className="w-full" disabled={submittingAuth}>
+              <Lock className="w-4 h-4" />
+              {submittingAuth
+                ? 'Verifying…'
+                : adminConfigured
+                ? 'Unlock Admin Console'
+                : 'Save & enter Admin Console'}
+            </Button>
+          </form>
+
+          <button
+            type="button"
+            onClick={() => setScreen('onboarding')}
+            className="w-full inline-flex items-center justify-center gap-1.5 text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer py-1"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back</span>
+          </button>
         </Card>
       </div>
     );
@@ -169,19 +270,25 @@ export const AdminConsoleScreen: React.FC = () => {
             Approve new members, edit accounts, and control platform settings.
           </p>
         </div>
-        <Button variant="neu" size="sm" onClick={fetchAdminData} disabled={loading}>
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="neu" size="sm" onClick={fetchAdminData} disabled={loading}>
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+          <Button variant="ghost" size="sm" onClick={signOut} className="text-rose-500 hover:bg-rose-500/10">
+            <LogOut className="w-4 h-4" />
+            Lock & exit
+          </Button>
+        </div>
       </div>
 
-      {/* Zero-Knowledge Admin Chat Block Notice */}
+      {/* Zero-Knowledge & Static GitHub Pages Storage Notice */}
       <div className="flex items-start gap-3 p-4 rounded-2xl border border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm">
         <Lock className="w-5 h-5 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
         <div>
-          <p className="font-semibold">Strict zero-knowledge privacy enforced</p>
+          <p className="font-semibold">Zero-knowledge privacy & browser-local mode</p>
           <p className="opacity-85 mt-0.5">
-            Administrators can manage users, approvals, roles, and platform settings — private chats, voice notes, images, and encryption keys are permanently locked and blocked at the server level.
+            Private chats, media, and keys remain strictly locked from admins. Because GitHub Pages serves static HTML with no shared database, member approvals and edits are stored privately in this browser until you connect a cloud database.
           </p>
         </div>
       </div>
@@ -514,6 +621,42 @@ export const AdminConsoleScreen: React.FC = () => {
               <Button type="submit">
                 <Save className="w-4 h-4" />
                 Save platform settings
+              </Button>
+            </div>
+          </form>
+
+          <form
+            onSubmit={handleChangePasscode}
+            className="mt-6 pt-6 border-t border-slate-200/70 dark:border-white/[0.08] space-y-4"
+          >
+            <div>
+              <h3 className="font-display font-semibold text-sm text-slate-900 dark:text-white">
+                Change administrator passcode
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Stored only as a salted SHA-256 hash in this browser.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Current passcode"
+                type="password"
+                value={currentPasscode}
+                onChange={(e) => setCurrentPasscode(e.target.value)}
+                required
+              />
+              <Input
+                label="New passcode (6+ characters)"
+                type="password"
+                value={newPasscode}
+                onChange={(e) => setNewPasscode(e.target.value)}
+                required
+              />
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit" variant="neu" size="sm">
+                <KeyRound className="w-4 h-4" />
+                Update passcode
               </Button>
             </div>
           </form>
