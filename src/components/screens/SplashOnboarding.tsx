@@ -43,7 +43,6 @@ const SLIDES = [
 export const SplashOnboarding: React.FC = () => {
   const [slideIndex, setSlideIndex] = useState(0);
   const setScreen = useAppStore((s) => s.setScreen);
-  const signInDemo = useAppStore((s) => s.signInDemo);
   const signInAdmin = useAppStore((s) => s.signInAdmin);
   const accent = useAppStore((s) => s.accentTheme);
   const theme = getAccentTheme(accent);
@@ -130,8 +129,9 @@ export const SplashOnboarding: React.FC = () => {
                 Get started
                 <ArrowRight className="w-4 h-4" />
               </Button>
-              <Button size="lg" variant="neu" onClick={() => signInDemo('user-maya')}>
-                Try live demo
+              <Button size="lg" variant="neu" onClick={() => signInAdmin()}>
+                <Shield className="w-4 h-4 text-[#d00000] dark:text-red-300" />
+                Admin Console
               </Button>
             </div>
 
@@ -201,36 +201,20 @@ export const SplashOnboarding: React.FC = () => {
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="font-display font-semibold text-sm text-slate-900 dark:text-white">
-                    Open Demo & Admin
+                    Protected by Admin Approval
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Test live encrypted chats or review member approvals
+                    Register with name, number, email & photo — no OTP needed
                   </p>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => signInDemo('user-maya')}
-                    className="px-3 py-1.5 text-xs font-medium rounded-xl bg-slate-200/70 dark:bg-white/10 text-slate-800 dark:text-slate-100 hover:bg-slate-300/70 dark:hover:bg-white/15 cursor-pointer whitespace-nowrap"
-                  >
-                    Maya
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => signInDemo('user-david')}
-                    className="px-3 py-1.5 text-xs font-medium rounded-xl bg-slate-200/70 dark:bg-white/10 text-slate-800 dark:text-slate-100 hover:bg-slate-300/70 dark:hover:bg-white/15 cursor-pointer whitespace-nowrap"
-                  >
-                    David
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => signInAdmin()}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-xl bg-[#d00000]/15 text-[#d00000] dark:text-red-300 border border-[#d00000]/25 hover:bg-[#d00000]/25 cursor-pointer whitespace-nowrap"
-                  >
-                    <Shield className="w-3.5 h-3.5" />
-                    Admin
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => signInAdmin()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-xl bg-[#d00000]/15 text-[#d00000] dark:text-red-300 border border-[#d00000]/25 hover:bg-[#d00000]/25 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Shield className="w-3.5 h-3.5" />
+                  Admin
+                </button>
               </div>
             </Card>
           </div>

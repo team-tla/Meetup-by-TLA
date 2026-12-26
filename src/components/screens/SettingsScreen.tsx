@@ -7,7 +7,6 @@ import {
   ShieldCheck,
   Download,
   LogOut,
-  Users,
   Lock,
   EyeOff,
   Fingerprint,
@@ -37,7 +36,6 @@ export const SettingsScreen: React.FC = () => {
   const setAccentTheme = useAppStore((s) => s.setAccentTheme);
   const setDefaultCallProfile = useAppStore((s) => s.setDefaultCallProfile);
   const updateSecurity = useAppStore((s) => s.updateSecurity);
-  const switchDemoAccount = useAppStore((s) => s.switchDemoAccount);
   const signInAdmin = useAppStore((s) => s.signInAdmin);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const signOut = useAppStore((s) => s.signOut);
@@ -82,7 +80,7 @@ export const SettingsScreen: React.FC = () => {
           Settings
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          Appearance, privacy shield, encrypted backups, and demo accounts.
+          Appearance, privacy shield, call quality, and encrypted backups.
         </p>
       </div>
 
@@ -254,7 +252,7 @@ export const SettingsScreen: React.FC = () => {
         <ToggleRow
           icon={<Lock className="w-4 h-4" />}
           title="PIN lock on resume"
-          description="Require your local passcode (default demo PIN: 2408) to unlock."
+          description="Require your local passcode (default PIN: 2408) to unlock."
           checked={security.pinEnabled}
           onChange={(v) => updateSecurity({ pinEnabled: v })}
         />
@@ -274,53 +272,21 @@ export const SettingsScreen: React.FC = () => {
         />
       </Card>
 
-      {/* Encrypted Backup & Demo Account Switcher */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="p-6 flex flex-col justify-between gap-4">
-          <div className="space-y-1.5">
-            <h3 className="font-display font-semibold text-base text-slate-900 dark:text-white">
-              Encrypted chat backup
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Export your local message history sealed with PBKDF2-SHA256 and AES-256-GCM using your own passphrase.
-            </p>
-          </div>
-          <Button variant="neu" onClick={() => setBackupOpen(true)}>
-            <Download className="w-4 h-4" />
-            Export encrypted backup
-          </Button>
-        </Card>
-
-        <Card className="p-6 flex flex-col justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-[var(--accent)]" />
-              <h3 className="font-display font-semibold text-base text-slate-900 dark:text-white">
-                Demo account switcher
-              </h3>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Open a second browser tab and pick the other account to watch live encrypted Socket.IO messaging.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant={currentUser?.id === 'user-maya' ? 'primary' : 'neu'}
-              onClick={() => switchDemoAccount('user-maya')}
-            >
-              Maya Lin
-            </Button>
-            <Button
-              size="sm"
-              variant={currentUser?.id === 'user-david' ? 'primary' : 'neu'}
-              onClick={() => switchDemoAccount('user-david')}
-            >
-              David Okafor
-            </Button>
-          </div>
-        </Card>
-      </div>
+      {/* Encrypted Backup */}
+      <Card className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1.5">
+          <h3 className="font-display font-semibold text-base text-slate-900 dark:text-white">
+            Encrypted chat backup
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-xl">
+            Export your local message history sealed with PBKDF2-SHA256 and AES-256-GCM using your own passphrase.
+          </p>
+        </div>
+        <Button variant="neu" onClick={() => setBackupOpen(true)} className="shrink-0">
+          <Download className="w-4 h-4" />
+          Export encrypted backup
+        </Button>
+      </Card>
 
       <div className="flex justify-end">
         <Button variant="ghost" className="text-rose-500 hover:bg-rose-500/10" onClick={signOut}>

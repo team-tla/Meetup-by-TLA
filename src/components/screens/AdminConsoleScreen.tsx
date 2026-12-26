@@ -20,14 +20,13 @@ import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 import { BrandLogo } from '../ui/BrandLogo';
 import { useAppStore } from '../../store/useAppStore';
-import { socketManager } from '../../services/socket';
+import { staticBackend } from '../../services/staticBackend';
 import { ACCENT_THEMES, type AccentThemeId } from '../../design/tokens';
 import { CALL_PROFILES, type CallQualityProfile } from '../../services/webrtc';
 import type { AdminUserRecord, ApprovalStatus, PlatformSettings, UserRole } from '../../types';
 import { formatShortTime } from '../../utils/format';
 
 export const AdminConsoleScreen: React.FC = () => {
-  const authToken = useAppStore((s) => s.authToken);
   const currentUser = useAppStore((s) => s.currentUser);
   const signInAdmin = useAppStore((s) => s.signInAdmin);
   const setPlatformSettings = useAppStore((s) => s.setPlatformSettings);
@@ -58,106 +57,66 @@ export const AdminConsoleScreen: React.FC = () => {
 
   const isAdmin = currentUser?.accountRole === 'admin';
 
-  const fetchAdminData = useCallback(async () => {
-    if (!authToken || !isAdmin) return;
+  const fetchAdminData = useCallback(() => {
+    if (!isAdmin) return;
     setLoading(true);
     try {
-      const headers = { Authorization: `Bearer ${authToken}` };
-      const [ovRes, usersRes] = await Promise.all([
-        fetch('/api/admin/overview', { headers }),
-        fetch('/api/admin/users', { headers }),
-      ]);
-      if (ovRes.ok) {
-        const ov = await ovRes.json();
-        setStats(ov.stats);
-        setSettingsForm(ov.settings);
-      }
-      if (usersRes.ok) {
-        const ud = await usersRes.json();
-        setUsers(ud.users || []);
-      }
-    } catch {
-      // Transient fetch error
+      const ov = staticBackend.getOverview();
+      setStats(ov.stats);
+      setSettingsForm(ov.settings);
+      setUsers(staticBackend.listUsers());
     } finally {
       setLoading(false);
     }
-  }, [authToken, isAdmin]);
+  }, [isAdmin]);
 
   useEffect(() => {
     fetchAdminData();
   }, [fetchAdminData]);
 
-  // Real-time Socket.IO sync for incoming registrations & updates
+  // Real-time cross-tab sync for incoming registrations & updates
   useEffect(() => {
-    const socket = socketManager.getSocket();
-    if (!socket || !isAdmin) return;
-    const onNew = () => {
-      fetchAdminData();
-      pushToast({ title: 'New member registration received', tone: 'info' });
-    };
-    const onChanged = () => fetchAdminData();
-    socket.on('registration:submitted', onNew);
-    socket.on('user:updated', onChanged);
-    socket.on('user:deleted', onChanged);
-    return () => {
-      socket.off('registration:submitted', onNew);
-      socket.off('user:updated', onChanged);
-      socket.off('user:deleted', onChanged);
-    };
+    if (!isAdmin) return;
+    return staticBackend.subscribe((event) => {
+      if (event.type === 'registration:submitted') {
+        fetchAdminData();
+        pushToast({ title: 'New member registration received', tone: 'info' });
+      } else if (event.type === 'user:updated' || event.type === 'user:deleted' || event.type === 'registration:updated') {
+        fetchAdminData();
+      }
+    });
   }, [isAdmin, fetchAdminData, pushToast]);
 
   const patchUser = async (id: string, updates: Partial<AdminUserRecord>, successTitle: string) => {
-    if (!authToken) return;
-    const res = await fetch(`/api/admin/users/${id}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${authToken}`,
-      },
-      body: JSON.stringify(updates),
-    });
-    if (res.ok) {
+    if (!isAdmin) return;
+    try {
+      staticBackend.updateUser(id, updates);
       pushToast({ title: successTitle, tone: 'success' });
       fetchAdminData();
-    } else {
-      const data = await res.json().catch(() => ({}));
-      pushToast({ title: data.error || 'Update failed', tone: 'error' });
+    } catch (err) {
+      pushToast({ title: err instanceof Error ? err.message : 'Update failed', tone: 'error' });
     }
   };
 
   const deleteUser = async (id: string) => {
-    if (!authToken) return;
-    const res = await fetch(`/api/admin/users/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${authToken}` },
-    });
-    if (res.ok) {
+    if (!isAdmin) return;
+    try {
+      staticBackend.deleteUser(id);
       pushToast({ title: 'User removed', tone: 'warning' });
       fetchAdminData();
-    } else {
-      const data = await res.json().catch(() => ({}));
-      pushToast({ title: data.error || 'Could not remove user', tone: 'error' });
+    } catch (err) {
+      pushToast({ title: err instanceof Error ? err.message : 'Could not remove user', tone: 'error' });
     }
   };
 
   const saveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!authToken) return;
-    const res = await fetch('/api/admin/settings', {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${authToken}`,
-      },
-      body: JSON.stringify(settingsForm),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setPlatformSettings(data.settings);
-      setAccentTheme(data.settings.defaultAccentTheme as AccentThemeId);
-      setDefaultCallProfile(data.settings.defaultCallProfile as CallQualityProfile);
-      pushToast({ title: 'Platform settings updated for all users', tone: 'success' });
-    }
+    if (!isAdmin) return;
+    const saved = staticBackend.saveSettings(settingsForm);
+    setPlatformSettings(saved);
+    setAccentTheme(saved.defaultAccentTheme as AccentThemeId);
+    setDefaultCallProfile(saved.defaultCallProfile as CallQualityProfile);
+    pushToast({ title: 'Platform settings updated for all users', tone: 'success' });
   };
 
   if (!isAdmin) {

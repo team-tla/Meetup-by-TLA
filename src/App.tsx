@@ -31,6 +31,7 @@ import { ToastContainer } from './components/ui/Toast';
 import { OfflineIndicator } from './components/ui/PWAInstall';
 import { Avatar } from './components/ui/Avatar';
 import { BrandMark } from './components/ui/BrandLogo';
+import { staticBackend } from './services/staticBackend';
 import type { MainTab } from './types';
 
 const NAV_ITEMS: Array<{ id: MainTab; label: string; icon: typeof MessageSquare }> = [
@@ -60,22 +61,14 @@ export default function App() {
 
   const [dismissedBanner, setDismissedBanner] = useState<string>('');
 
-  // Load public platform settings on mount
+  // Load and subscribe to static platform settings (works 100% on GitHub Pages)
   useEffect(() => {
-    let active = true;
-    fetch('/api/platform/settings')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data?.settings) {
-          setPlatformSettings(data.settings);
-        }
-      })
-      .catch(() => {
-        // Offline or server still booting
-      });
-    return () => {
-      active = false;
-    };
+    setPlatformSettings(staticBackend.getSettings());
+    return staticBackend.subscribe((event) => {
+      if (event.type === 'platform:settings') {
+        setPlatformSettings(event.settings);
+      }
+    });
   }, [setPlatformSettings]);
 
   // Sync Tailwind dark class and 12 accent CSS custom properties

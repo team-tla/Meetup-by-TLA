@@ -52,7 +52,7 @@ export const SecurityCenterScreen: React.FC = () => {
       if (!deviceKeys) return;
       let peerKey = peerKeyBundles[selectedId]?.identityKey;
       if (!peerKey) {
-        // Derive deterministic local preview keypair for offline contacts in demo mode
+        // Derive deterministic local preview keypair for offline contacts
         const fallback = await generateDeviceKeys(selectedId);
         peerKey = fallback.identityPublicJwk;
       }

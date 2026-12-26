@@ -6,7 +6,7 @@ import { Button } from '../ui/Button';
 import { Avatar } from '../ui/Avatar';
 import { BrandLogo } from '../ui/BrandLogo';
 import { useAppStore } from '../../store/useAppStore';
-import { socketManager } from '../../services/socket';
+import { staticBackend } from '../../services/staticBackend';
 
 export const PendingApprovalScreen: React.FC = () => {
   const pendingUser = useAppStore((s) => s.pendingUser);
@@ -22,9 +22,8 @@ export const PendingApprovalScreen: React.FC = () => {
     if (!pendingUser) return;
     if (!silent) setChecking(true);
     try {
-      const res = await fetch(`/api/auth/status/${pendingUser.id}`);
-      if (!res.ok) return;
-      const data = await res.json();
+      const data = staticBackend.getRegistrationStatus(pendingUser.id);
+      if (!data) return;
       if (data.status === 'approved' && data.token) {
         await completeAuth(
           {
@@ -48,28 +47,21 @@ export const PendingApprovalScreen: React.FC = () => {
     }
   };
 
-  // Real-time Socket.IO listener + gentle status poll
+  // Real-time cross-tab BroadcastChannel sync + gentle status check
   useEffect(() => {
     if (!pendingUser) return;
-    const socket = socketManager.connect(undefined, pendingUser.id, pendingUser.name);
-    const onRegUpdate = async (payload: {
-      userId: string;
-      status: string;
-      user: typeof pendingUser;
-      token?: string;
-    }) => {
-      if (payload.userId !== pendingUser.id) return;
-      if (payload.status === 'approved' && payload.token) {
-        await completeAuth({ ...pendingUser, ...payload.user, approvalStatus: 'approved' }, payload.token, false);
+    const unsubscribe = staticBackend.subscribe(async (event) => {
+      if (event.type !== 'registration:updated' || event.userId !== pendingUser.id) return;
+      if (event.status === 'approved' && event.token) {
+        await completeAuth({ ...pendingUser, ...event.user, approvalStatus: 'approved' }, event.token, false);
         pushToast({ title: 'Approved by Admin!', tone: 'success' });
       } else {
-        setPendingUser({ ...pendingUser, approvalStatus: payload.status as typeof pendingUser.approvalStatus });
+        setPendingUser({ ...pendingUser, approvalStatus: event.status });
       }
-    };
-    socket.on('registration:updated', onRegUpdate);
+    });
     const interval = window.setInterval(() => checkStatus(true), 4000);
     return () => {
-      socket.off('registration:updated', onRegUpdate);
+      unsubscribe();
       clearInterval(interval);
     };
   }, [pendingUser?.id, pendingUser?.approvalStatus]);

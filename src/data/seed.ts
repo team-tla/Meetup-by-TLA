@@ -1,3 +1,9 @@
+import mayaImg from '../assets/images/avatar_maya_1798208417058.jpg';
+import davidImg from '../assets/images/avatar_david_1798208415832.jpg';
+import sofiaImg from '../assets/images/avatar_sofia_1798208416940.jpg';
+import kenjiImg from '../assets/images/avatar_kenji_1798208416082.jpg';
+import deskMediaImg from '../assets/images/media_studio_desk_1798208415818.jpg';
+import shieldHeroImg from '../assets/images/onboarding_shield_1798208418903.jpg';
 import type {
   CallRecord,
   ChatMessage,
@@ -8,12 +14,12 @@ import type {
 } from '../types';
 
 export const ASSETS = {
-  maya: '/src/assets/images/avatar_maya_1798208417058.jpg',
-  david: '/src/assets/images/avatar_david_1798208415832.jpg',
-  sofia: '/src/assets/images/avatar_sofia_1798208416940.jpg',
-  kenji: '/src/assets/images/avatar_kenji_1798208416082.jpg',
-  deskMedia: '/src/assets/images/media_studio_desk_1798208415818.jpg',
-  shieldHero: '/src/assets/images/onboarding_shield_1798208418903.jpg',
+  maya: mayaImg,
+  david: davidImg,
+  sofia: sofiaImg,
+  kenji: kenjiImg,
+  deskMedia: deskMediaImg,
+  shieldHero: shieldHeroImg,
 } as const;
 
 const NOW = Date.now();

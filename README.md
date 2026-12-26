@@ -54,25 +54,42 @@ npx tsx src/crypto/e2ee.test.ts
 │   ├── crypto/
 │   │   ├── e2ee.ts                    # Real Web Crypto E2EE engine (ECDH, HKDF, AES-GCM, backups)
 │   │   └── e2ee.test.ts               # Automated cryptographic round-trip & tamper tests
-│   ├── data/seed.ts                   # Realistic demo accounts, chats, statuses, calls, devices
+│   ├── data/seed.ts                   # Seeded contacts, conversations, statuses, calls, devices
 │   ├── services/
-│   │   ├── socket.ts                  # Reconnecting Socket.IO client with offline pending queue
-│   │   └── webrtc.ts                  # RTCPeerConnection wrapper, screen share, local recording
-│   ├── store/useAppStore.ts           # Zustand state store synced with Socket.IO & Web Crypto
+│   │   ├── staticBackend.ts           # Static client-side store (localStorage + BroadcastChannel)
+│   │   ├── socket.ts                  # Optional Socket.IO client (enabled when VITE_API_URL is set)
+│   │   └── webrtc.ts                  # RTCPeerConnection wrapper tuned for Qatar & Gulf networks
+│   ├── store/useAppStore.ts           # Zustand state store synced with Web Crypto & staticBackend
 │   ├── components/
-│   │   ├── ui/                        # Button, Card (3D tilt), Input, Avatar, Bubble, Modal, Toast, Shield3D
-│   │   └── screens/                   # Onboarding, Auth, Profile, Chats, MediaViewer, Call, Contact, Status, Calls, Settings, Security, PinLock
+│   │   ├── ui/                        # BrandLogo, Button, Card, Input, Avatar, Bubble, Modal, Toast, Shield3D, PWAInstall
+│   │   └── screens/                   # Onboarding, Auth, PendingApproval, AdminConsole, Profile, Chats, MediaViewer, Call, Contact, Status, Calls, Settings, Security, PinLock
 │   └── App.tsx                        # Responsive 3-pane workspace + mobile tab navigation
 ```
 
-## Running Locally
+## Static HTML Build (GitHub Pages)
+
+Every screen builds into static HTML/CSS/JS inside `dist/` with relative asset paths (`base: './'`), `.nojekyll`, and a `404.html` SPA fallback:
 
 ```bash
 npm install
-npm run dev
+npm run build
 ```
 
-Open `http://localhost:3000`. Use **Try live demo** to jump in instantly as **Maya Lin** or **David Okafor**, or sign in through Phone + OTP verification. To test live cross-tab real-time encrypted messaging, open two browser tabs, switch one tab to **David Okafor** in **Settings → Demo account switcher**, and send messages.
+Push to `main` to deploy automatically via `.github/workflows/deploy-pages.yml` (enable **Settings → Pages → Source: GitHub Actions** in your repository).
+
+## Registration & Admin Approval
+
+- Members register using **Full Name**, **Country & Mobile Number** (Qatar default), **Email**, and **Profile Picture** (no OTP required).
+- New sign-ups enter the **Pending Approval** queue and unlock automatically across open tabs once approved in the **Admin Console**.
+- Administrators can manage users, approvals, roles, and global platform settings, while private chats, media, and encryption keys remain strictly inaccessible.
+
+## Optional Live Relay Server
+
+To connect to a live Node.js + Express + Socket.IO backend instead of static browser persistence, set `VITE_API_URL` and run:
+
+```bash
+npm run dev
+```
 
 ## TURN / coturn Configuration
 
@@ -87,7 +104,6 @@ VITE_TURN_CREDENTIAL="strong-ephemeral-secret"
 
 ## Security Notes
 
-- No secrets or private keys are ever committed to source control or sent to the relay server.
-- All user-supplied payloads and OTP codes are validated and rate-limited server-side.
+- No secrets or private keys are ever committed to source control.
 - Structured server logs omit plaintext, message contents, and raw phone numbers.
-- Toggle **Privacy shield** in **Settings** to blur conversations when switching tabs or windows, and enable **PIN lock** (default demo PIN: `2408`).
+- Toggle **Privacy shield** in **Settings** to blur conversations when switching tabs or windows, and enable **PIN lock** (default PIN: `2408`).

@@ -20,6 +20,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { ASSETS } from '../../data/seed';
 import { COUNTRIES, DEFAULT_COUNTRY } from '../../data/countries';
 import { TOKENS } from '../../design/tokens';
+import { staticBackend } from '../../services/staticBackend';
 
 const PRESET_AVATARS = [ASSETS.maya, ASSETS.david, ASSETS.sofia, ASSETS.kenji];
 
@@ -27,7 +28,6 @@ export const AuthScreen: React.FC = () => {
   const setScreen = useAppStore((s) => s.setScreen);
   const setPendingUser = useAppStore((s) => s.setPendingUser);
   const completeAuth = useAppStore((s) => s.completeAuth);
-  const signInDemo = useAppStore((s) => s.signInDemo);
   const signInAdmin = useAppStore((s) => s.signInAdmin);
   const pushToast = useAppStore((s) => s.pushToast);
 
@@ -91,19 +91,13 @@ export const AuthScreen: React.FC = () => {
     setLoading(true);
     try {
       const formattedPhone = `${selectedCountry.dialCode} ${mobileNumber.trim()}`;
-      const res = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: trimmedName,
-          email: trimmedEmail,
-          phone: formattedPhone,
-          country: selectedCountry.name,
-          avatarUrl,
-        }),
+      const data = staticBackend.registerUser({
+        name: trimmedName,
+        email: trimmedEmail,
+        phone: formattedPhone,
+        country: selectedCountry.name,
+        avatarUrl,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not submit registration.');
 
       if (data.status === 'approved' && data.token) {
         await completeAuth(
@@ -160,13 +154,8 @@ export const AuthScreen: React.FC = () => {
     }
     setLoading(true);
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: identifier.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
+      const data = staticBackend.loginUser(identifier.trim());
+      if (!data.ok) {
         if (data.status && data.user) {
           setPendingUser({
             id: data.user.id,
@@ -440,15 +429,8 @@ export const AuthScreen: React.FC = () => {
             )}
           </AnimatePresence>
 
-          {/* Quick Demo & Admin shortcuts */}
-          <div className="pt-4 border-t border-slate-200/70 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-xs">
-            <button
-              type="button"
-              onClick={() => signInDemo('user-maya')}
-              className="font-semibold text-[var(--accent)] hover:underline cursor-pointer"
-            >
-              Try live demo (Maya)
-            </button>
+          {/* Admin Console shortcut */}
+          <div className="pt-4 border-t border-slate-200/70 dark:border-white/[0.08] flex items-center justify-end gap-2 text-xs">
             <button
               type="button"
               onClick={() => signInAdmin()}

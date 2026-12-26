@@ -28,9 +28,14 @@ class SocketManager {
   private currentUserId: string | null = null;
   private currentKeyBundle: PublicKeyBundle | undefined;
 
-  connect(token: string | undefined, userId: string, name: string, keyBundle?: PublicKeyBundle): Socket {
+  connect(token: string | undefined, userId: string, name: string, keyBundle?: PublicKeyBundle): Socket | null {
     this.currentUserId = userId;
     this.currentKeyBundle = keyBundle;
+
+    const apiUrl = import.meta.env.VITE_API_URL as string | undefined;
+    if (!apiUrl) {
+      return null;
+    }
 
     if (this.socket && this.socket.connected) {
       this.socket.emit('presence:join', { userId, name, keyBundle });
@@ -41,7 +46,7 @@ class SocketManager {
       this.socket.disconnect();
     }
 
-    this.socket = io(window.location.origin, {
+    this.socket = io(apiUrl, {
       auth: token ? { token } : undefined,
       transports: ['websocket', 'polling'],
       reconnection: true,

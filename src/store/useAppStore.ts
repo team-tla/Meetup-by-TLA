@@ -36,6 +36,7 @@ import {
   saveDeviceKeys,
 } from '../crypto/e2ee';
 import { socketManager, type EncryptedWireEnvelope } from '../services/socket';
+import { staticBackend } from '../services/staticBackend';
 
 const PREFS_KEY = 'meetup_tla_prefs_v1';
 
@@ -135,14 +136,12 @@ interface AppState {
   pushToast: (toast: Omit<ToastItem, 'id'>) => void;
   dismissToast: (id: string) => void;
 
-  // Auth / Demo / Admin bootstrapping
-  signInDemo: (userId?: 'user-maya' | 'user-david') => Promise<void>;
+  // Auth & Admin bootstrapping
   signInAdmin: () => Promise<void>;
   setPendingUser: (user: UserProfile | null) => void;
   setPlatformSettings: (settings: PlatformSettings) => void;
   completeAuth: (user: UserProfile, token: string, needsProfileSetup: boolean) => Promise<void>;
   updateCurrentProfile: (updates: Partial<UserProfile>) => void;
-  switchDemoAccount: (userId: 'user-maya' | 'user-david') => Promise<void>;
   signOut: () => void;
 
   // Socket & Messaging
@@ -271,107 +270,39 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
-  signInDemo: async (userId = 'user-maya') => {
-    const user = SEED_USERS[userId] || SEED_USERS['user-maya'];
-    const keys = await loadOrCreateDeviceKeys(user.id);
+  signInAdmin: async () => {
+    const keys = await loadOrCreateDeviceKeys('user-admin');
     const bundle = extractPublicBundle(keys);
-    let token: string | null = null;
-    try {
-      const res = await fetch('/api/auth/demo-session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: user.id }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        token = data.token || null;
-      }
-    } catch {
-      // Offline fallback
-    }
-    const updatedUser: UserProfile = {
-      ...user,
-      accountRole: user.id === 'user-david' ? 'moderator' : 'member',
+    const { user, token } = staticBackend.createAdminSession();
+    const adminProfile: UserProfile = {
+      id: user.id,
+      name: user.name,
+      phone: user.phone,
+      email: user.email,
+      country: user.country,
+      about: user.about,
+      avatarUrl: user.avatarUrl,
+      accountRole: 'admin',
       approvalStatus: 'approved',
+      verified: true,
+      lastSeen: Date.now(),
       keyBundle: bundle,
     };
-
     set((s) => ({
-      currentUser: updatedUser,
+      currentUser: adminProfile,
       pendingUser: null,
       deviceKeys: keys,
       authToken: token,
       screen: 'main',
-      activeTab: 'chats',
-      users: { ...s.users, [user.id]: updatedUser },
-      peerKeyBundles: { ...s.peerKeyBundles, [user.id]: bundle },
-      conversations: s.conversations.map((c) => {
-        if (c.type === 'direct') {
-          const otherId = c.memberIds.find((id) => id !== user.id) || c.memberIds[0];
-          const other = s.users[otherId];
-          if (other && c.memberIds.includes(user.id)) {
-            return { ...c, title: other.name, avatarUrl: other.avatarUrl };
-          }
-        }
-        return c;
-      }),
+      activeTab: 'admin',
+      users: { ...s.users, [adminProfile.id]: adminProfile },
     }));
-
     get().initSocket();
     get().pushToast({
-      title: `Signed in as ${user.name}`,
-      description: 'Device keys ready. End-to-end encryption is active.',
+      title: 'Admin console ready',
+      description: 'Zero-knowledge policy active: private chats remain locked.',
       tone: 'success',
     });
-  },
-
-  signInAdmin: async () => {
-    const keys = await loadOrCreateDeviceKeys('user-admin');
-    const bundle = extractPublicBundle(keys);
-    try {
-      const res = await fetch('/api/auth/demo-session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: 'user-admin' }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not start admin session.');
-      const adminProfile: UserProfile = {
-        id: data.user.id,
-        name: data.user.name,
-        phone: data.user.phone,
-        email: data.user.email,
-        country: data.user.country,
-        about: data.user.about,
-        avatarUrl: data.user.avatarUrl,
-        accountRole: 'admin',
-        approvalStatus: 'approved',
-        verified: true,
-        lastSeen: Date.now(),
-        keyBundle: bundle,
-      };
-      set((s) => ({
-        currentUser: adminProfile,
-        pendingUser: null,
-        deviceKeys: keys,
-        authToken: data.token,
-        screen: 'main',
-        activeTab: 'admin',
-        users: { ...s.users, [adminProfile.id]: adminProfile },
-      }));
-      get().initSocket();
-      get().pushToast({
-        title: 'Admin console ready',
-        description: 'Zero-knowledge policy active: private chats remain locked.',
-        tone: 'success',
-      });
-    } catch (err) {
-      get().pushToast({
-        title: 'Admin sign-in failed',
-        description: err instanceof Error ? err.message : 'Server unreachable.',
-        tone: 'error',
-      });
-    }
   },
 
   setPendingUser: (pendingUser) => set({ pendingUser }),
@@ -392,12 +323,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       activeTab: user.accountRole === 'admin' ? 'admin' : 'chats',
       screen: needsProfileSetup ? 'profile-setup' : 'main',
     }));
-    // Publish public key bundle to relay
-    fetch('/api/keys/publish', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: user.id, name: user.name, keyBundle: bundle }),
-    }).catch(() => {});
     get().initSocket();
   },
 
@@ -409,11 +334,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       currentUser: next,
       users: { ...s.users, [next.id]: next },
     }));
-  },
-
-  switchDemoAccount: async (userId) => {
-    await get().signInDemo(userId);
-    set({ mobileView: 'list' });
   },
 
   signOut: () => {
@@ -432,6 +352,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (!currentUser) return;
     const bundle = deviceKeys ? extractPublicBundle(deviceKeys) : undefined;
     const socket = socketManager.connect(authToken || undefined, currentUser.id, currentUser.name, bundle);
+    if (!socket) return;
 
     // Clear previous listeners to avoid duplicates on account switch
     socket.off('presence:update');
@@ -504,7 +425,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           );
         }
       } catch {
-        // Fallback display if keys rotated mid-demo
+        // Fallback display if keys rotated mid-session
         plaintext = 'Encrypted message received (verify safety number to sync keys).';
       }
 
@@ -700,11 +621,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       mobileView: 'chat',
     }));
     socketManager.joinConversation(conv.id);
-    fetch('/api/conversations', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(conv),
-    }).catch(() => {});
   },
 
   updateConversation: (convId, updates) => {
@@ -987,11 +903,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       currentUser: s.currentUser ? { ...s.currentUser, keyBundle: bundle } : null,
       peerKeyBundles: { ...s.peerKeyBundles, [currentUser.id]: bundle },
     }));
-    fetch('/api/keys/publish', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: currentUser.id, name: currentUser.name, keyBundle: bundle }),
-    }).catch(() => {});
     get().pushToast({
       title: 'Keys rotated',
       description: 'New ECDH identity and signed pre-key generated on this device.',
