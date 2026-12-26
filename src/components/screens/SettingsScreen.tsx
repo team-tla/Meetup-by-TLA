@@ -3,6 +3,7 @@ import {
   Moon,
   Sun,
   Monitor,
+  Shield,
   ShieldCheck,
   Download,
   LogOut,
@@ -37,6 +38,7 @@ export const SettingsScreen: React.FC = () => {
   const setDefaultCallProfile = useAppStore((s) => s.setDefaultCallProfile);
   const updateSecurity = useAppStore((s) => s.updateSecurity);
   const switchDemoAccount = useAppStore((s) => s.switchDemoAccount);
+  const signInAdmin = useAppStore((s) => s.signInAdmin);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const signOut = useAppStore((s) => s.signOut);
   const pushToast = useAppStore((s) => s.pushToast);
@@ -106,9 +108,26 @@ export const SettingsScreen: React.FC = () => {
             </div>
           </div>
         </div>
-        <Button variant="neu" size="sm" onClick={() => setActiveTab('security')}>
-          Security center
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button variant="neu" size="sm" onClick={() => setActiveTab('security')}>
+            Security center
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-[#d00000] dark:text-red-300 border border-[#d00000]/25 hover:bg-[#d00000]/10"
+            onClick={() => {
+              if (currentUser?.accountRole === 'admin') {
+                setActiveTab('admin');
+              } else {
+                signInAdmin();
+              }
+            }}
+          >
+            <Shield className="w-3.5 h-3.5" />
+            Admin console
+          </Button>
+        </div>
       </Card>
 
       {/* Theme Mode & 12 Accent Themes */}
@@ -131,7 +150,7 @@ export const SettingsScreen: React.FC = () => {
                 onClick={() => setThemeMode(id)}
                 className={`min-h-[40px] rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
                   themeMode === id
-                    ? 'bg-white dark:bg-[#192040] text-slate-900 dark:text-white shadow-sm'
+                    ? 'bg-white dark:bg-[#14231b] text-slate-900 dark:text-white shadow-sm'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >

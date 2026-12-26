@@ -25,8 +25,8 @@ export default defineConfig(() => {
           short_name: 'Meetup TLA',
           description:
             'Private by design. Connected by heart. End-to-end encrypted messaging, voice, and video calling.',
-          theme_color: '#070812',
-          background_color: '#070812',
+          theme_color: '#070d0a',
+          background_color: '#070d0a',
           display: 'standalone',
           orientation: 'portrait-primary',
           start_url: '/',

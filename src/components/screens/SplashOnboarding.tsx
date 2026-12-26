@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, ChevronLeft, Lock, PhoneCall, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ChevronLeft, Lock, PhoneCall, Shield, ShieldCheck } from 'lucide-react';
 import { Shield3D } from '../ui/Shield3D';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
+import { BrandLogo } from '../ui/BrandLogo';
 import { useAppStore } from '../../store/useAppStore';
 import { getAccentTheme, TOKENS } from '../../design/tokens';
 import { ASSETS } from '../../data/seed';
@@ -30,12 +31,12 @@ const SLIDES = [
   },
   {
     id: 'control',
-    eyebrow: 'Privacy controls',
-    title: 'Verify every contact and own your keys.',
+    eyebrow: 'Admin approved access',
+    title: 'Simple sign-up. Zero-knowledge moderation.',
     description:
-      'Compare scannable QR safety numbers, manage linked devices, schedule disappearing timers from one hour to 90 days, and seal backups with your own passphrase.',
+      'Register in seconds with your name, mobile number, email, and photo — no OTP needed. Admins approve members and manage platform settings while private chats stay locked.',
     icon: Lock,
-    highlights: ['Disappearing timers', 'Passphrase backups', 'Privacy shield blur'],
+    highlights: ['No OTP required', 'Admin approval queue', 'Chats hidden from admins'],
   },
 ];
 
@@ -43,6 +44,7 @@ export const SplashOnboarding: React.FC = () => {
   const [slideIndex, setSlideIndex] = useState(0);
   const setScreen = useAppStore((s) => s.setScreen);
   const signInDemo = useAppStore((s) => s.signInDemo);
+  const signInAdmin = useAppStore((s) => s.signInAdmin);
   const accent = useAppStore((s) => s.accentTheme);
   const theme = getAccentTheme(accent);
 
@@ -53,9 +55,9 @@ export const SplashOnboarding: React.FC = () => {
     <div className="min-h-screen w-full tla-backdrop tla-grain flex flex-col">
       {/* Minimal 3-zone header */}
       <header className="w-full max-w-7xl mx-auto px-6 lg:px-10 h-16 flex items-center justify-between gap-6">
-        <span className="font-display font-bold text-lg tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
-          Meetup by TLA
-        </span>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <BrandLogo height={26} className="text-slate-900 dark:text-white" />
+        </div>
         <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
           {SLIDES.map((s, idx) => (
             <button
@@ -184,25 +186,25 @@ export const SplashOnboarding: React.FC = () => {
           {/* Right 3D interactive showcase card */}
           <div className="lg:col-span-6 flex justify-center">
             <Card tilt className="w-full max-w-lg p-6 sm:p-8">
-              <div className="relative rounded-2xl overflow-hidden bg-[#090c1c] border border-white/10 aspect-[4/3] flex items-center justify-center">
+              <div className="relative rounded-2xl overflow-hidden bg-[#070f0b] border border-emerald-500/15 aspect-[4/3] flex items-center justify-center">
                 <img
                   src={ASSETS.shieldHero}
                   alt="Meetup by TLA glass security shield"
                   referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover opacity-35"
+                  className="absolute inset-0 w-full h-full object-cover opacity-30"
                 />
                 <div className="relative z-10 flex flex-col items-center">
                   <Shield3D size={230} accentHex={theme.primary} />
                 </div>
               </div>
 
-              <div className="mt-5 flex items-center justify-between gap-4">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="font-display font-semibold text-sm text-slate-900 dark:text-white">
-                    Open Demo Accounts
+                    Open Demo & Admin
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Test real-time encrypted messaging across two tabs
+                    Test live encrypted chats or review member approvals
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -219,6 +221,14 @@ export const SplashOnboarding: React.FC = () => {
                     className="px-3 py-1.5 text-xs font-medium rounded-xl bg-slate-200/70 dark:bg-white/10 text-slate-800 dark:text-slate-100 hover:bg-slate-300/70 dark:hover:bg-white/15 cursor-pointer whitespace-nowrap"
                   >
                     David
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => signInAdmin()}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-xl bg-[#d00000]/15 text-[#d00000] dark:text-red-300 border border-[#d00000]/25 hover:bg-[#d00000]/25 cursor-pointer whitespace-nowrap"
+                  >
+                    <Shield className="w-3.5 h-3.5" />
+                    Admin
                   </button>
                 </div>
               </div>

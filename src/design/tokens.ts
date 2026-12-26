@@ -1,4 +1,6 @@
 export type AccentThemeId =
+  | 'tla'
+  | 'crimson'
   | 'indigo'
   | 'violet'
   | 'magenta'
@@ -8,8 +10,6 @@ export type AccentThemeId =
   | 'rose'
   | 'sky'
   | 'teal'
-  | 'coral'
-  | 'cobalt'
   | 'gold';
 
 export interface AccentTheme {
@@ -24,6 +24,26 @@ export interface AccentTheme {
 }
 
 export const ACCENT_THEMES: AccentTheme[] = [
+  {
+    id: 'tla',
+    name: 'TLA Forest Green',
+    primary: '#2e7d32',
+    secondary: '#d00000',
+    glow: 'rgba(46, 125, 50, 0.34)',
+    softDark: 'rgba(83, 136, 48, 0.18)',
+    softLight: 'rgba(0, 84, 48, 0.10)',
+    bubbleGradient: 'linear-gradient(135deg, #005430 0%, #538830 100%)',
+  },
+  {
+    id: 'crimson',
+    name: 'TLA Crimson',
+    primary: '#d00000',
+    secondary: '#7b0000',
+    glow: 'rgba(208, 0, 0, 0.32)',
+    softDark: 'rgba(208, 0, 0, 0.18)',
+    softLight: 'rgba(175, 0, 0, 0.10)',
+    bubbleGradient: 'linear-gradient(135deg, #af0000 0%, #7b0000 100%)',
+  },
   {
     id: 'indigo',
     name: 'Deep Indigo',
@@ -113,26 +133,6 @@ export const ACCENT_THEMES: AccentTheme[] = [
     softDark: 'rgba(20, 184, 166, 0.16)',
     softLight: 'rgba(20, 184, 166, 0.10)',
     bubbleGradient: 'linear-gradient(135deg, #0d9488 0%, #0891b2 100%)',
-  },
-  {
-    id: 'coral',
-    name: 'Sunset Coral',
-    primary: '#fb7185',
-    secondary: '#f97316',
-    glow: 'rgba(251, 113, 133, 0.28)',
-    softDark: 'rgba(251, 113, 133, 0.16)',
-    softLight: 'rgba(251, 113, 133, 0.11)',
-    bubbleGradient: 'linear-gradient(135deg, #e11d48 0%, #ea580c 100%)',
-  },
-  {
-    id: 'cobalt',
-    name: 'Cobalt Pulse',
-    primary: '#3b82f6',
-    secondary: '#6366f1',
-    glow: 'rgba(59, 130, 246, 0.32)',
-    softDark: 'rgba(59, 130, 246, 0.16)',
-    softLight: 'rgba(59, 130, 246, 0.10)',
-    bubbleGradient: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)',
   },
   {
     id: 'gold',

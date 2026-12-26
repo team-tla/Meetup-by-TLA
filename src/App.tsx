@@ -1,17 +1,20 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   MessageSquare,
   CircleDashed,
   Phone,
   Settings,
   ShieldCheck,
-  Lock,
+  Shield,
+  Megaphone,
+  X,
 } from 'lucide-react';
 import { MotionConfig } from 'framer-motion';
 import { useAppStore } from './store/useAppStore';
 import { getAccentTheme } from './design/tokens';
 import { SplashOnboarding } from './components/screens/SplashOnboarding';
 import { AuthScreen } from './components/screens/AuthScreen';
+import { PendingApprovalScreen } from './components/screens/PendingApprovalScreen';
 import { ProfileSetup } from './components/screens/ProfileSetup';
 import { ChatListPane } from './components/screens/ChatListPane';
 import { ChatViewPane } from './components/screens/ChatViewPane';
@@ -22,10 +25,12 @@ import { StatusPane } from './components/screens/StatusPane';
 import { CallsPane } from './components/screens/CallsPane';
 import { SettingsScreen } from './components/screens/SettingsScreen';
 import { SecurityCenterScreen } from './components/screens/SecurityCenterScreen';
+import { AdminConsoleScreen } from './components/screens/AdminConsoleScreen';
 import { PinLockOverlay } from './components/screens/PinLockOverlay';
 import { ToastContainer } from './components/ui/Toast';
 import { OfflineIndicator } from './components/ui/PWAInstall';
 import { Avatar } from './components/ui/Avatar';
+import { BrandMark } from './components/ui/BrandLogo';
 import type { MainTab } from './types';
 
 const NAV_ITEMS: Array<{ id: MainTab; label: string; icon: typeof MessageSquare }> = [
@@ -33,6 +38,7 @@ const NAV_ITEMS: Array<{ id: MainTab; label: string; icon: typeof MessageSquare 
   { id: 'status', label: 'Status', icon: CircleDashed },
   { id: 'calls', label: 'Calls', icon: Phone },
   { id: 'security', label: 'Security', icon: ShieldCheck },
+  { id: 'admin', label: 'Admin', icon: Shield },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
@@ -45,10 +51,32 @@ export default function App() {
   const currentUser = useAppStore((s) => s.currentUser);
   const security = useAppStore((s) => s.security);
   const appBlurred = useAppStore((s) => s.appBlurred);
+  const platformSettings = useAppStore((s) => s.platformSettings);
 
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const setAppBlurred = useAppStore((s) => s.setAppBlurred);
   const setLocked = useAppStore((s) => s.setLocked);
+  const setPlatformSettings = useAppStore((s) => s.setPlatformSettings);
+
+  const [dismissedBanner, setDismissedBanner] = useState<string>('');
+
+  // Load public platform settings on mount
+  useEffect(() => {
+    let active = true;
+    fetch('/api/platform/settings')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.settings) {
+          setPlatformSettings(data.settings);
+        }
+      })
+      .catch(() => {
+        // Offline or server still booting
+      });
+    return () => {
+      active = false;
+    };
+  }, [setPlatformSettings]);
 
   // Sync Tailwind dark class and 12 accent CSS custom properties
   useEffect(() => {
@@ -113,6 +141,7 @@ export default function App() {
       >
         {screen === 'onboarding' && <SplashOnboarding />}
         {screen === 'auth' && <AuthScreen />}
+        {screen === 'pending-approval' && <PendingApprovalScreen />}
         {screen === 'profile-setup' && <ProfileSetup />}
 
         {screen === 'main' && (
@@ -120,15 +149,15 @@ export default function App() {
             {/* Desktop Left Navigation Rail */}
             <aside
               aria-label="Primary navigation"
-              className="hidden lg:flex flex-col items-center justify-between w-[74px] py-5 border-r border-slate-200/70 dark:border-white/[0.07] bg-white/70 dark:bg-[#090c1c]/80 backdrop-blur-xl shrink-0"
+              className="hidden lg:flex flex-col items-center justify-between w-[74px] py-5 border-r border-slate-200/70 dark:border-white/[0.07] bg-white/75 dark:bg-[#070f0b]/85 backdrop-blur-xl shrink-0"
             >
               <button
                 type="button"
                 aria-label="Meetup by TLA"
                 onClick={() => setActiveTab('chats')}
-                className="w-11 h-11 rounded-2xl tla-accent-btn text-white flex items-center justify-center cursor-pointer"
+                className="w-11 h-11 rounded-2xl bg-[#0d1812] border border-emerald-500/25 shadow-sm hover:border-emerald-400/50 flex items-center justify-center cursor-pointer transition-colors"
               >
-                <Lock className="w-5 h-5" />
+                <BrandMark size={28} />
               </button>
 
               <nav className="flex flex-col items-center gap-2">
@@ -170,42 +199,65 @@ export default function App() {
             </aside>
 
             {/* Primary Content Area */}
-            <main className="flex-1 flex min-w-0 h-full overflow-hidden">
-              {activeTab === 'chats' && (
-                <>
-                  <section
-                    aria-label="Conversations"
-                    className={`w-full lg:w-[350px] xl:w-[376px] border-r border-slate-200/70 dark:border-white/[0.07] bg-white/55 dark:bg-[#0c1022]/65 backdrop-blur-xl shrink-0 h-full ${
-                      mobileView === 'chat' ? 'hidden lg:flex lg:flex-col' : 'flex flex-col'
-                    }`}
-                  >
-                    <ChatListPane />
-                  </section>
+            <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+              {platformSettings.announcementBanner &&
+                platformSettings.announcementBanner !== dismissedBanner && (
+                  <div className="shrink-0 px-4 py-2 bg-emerald-900/90 dark:bg-[#0e2217] border-b border-emerald-600/30 text-emerald-50 flex items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Megaphone className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                      <span className="truncate font-medium">
+                        {platformSettings.announcementBanner}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Dismiss announcement"
+                      onClick={() => setDismissedBanner(platformSettings.announcementBanner)}
+                      className="p-1 rounded-lg hover:bg-white/10 text-emerald-200 cursor-pointer shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
 
-                  <section
-                    aria-label="Active conversation"
-                    className={`flex-1 min-w-0 h-full ${
-                      mobileView === 'list' ? 'hidden lg:flex lg:flex-col' : 'flex flex-col'
-                    }`}
-                  >
-                    <ChatViewPane />
-                  </section>
+              <div className="flex-1 flex min-w-0 min-h-0 overflow-hidden">
+                {activeTab === 'chats' && (
+                  <>
+                    <section
+                      aria-label="Conversations"
+                      className={`w-full lg:w-[350px] xl:w-[376px] border-r border-slate-200/70 dark:border-white/[0.07] bg-white/55 dark:bg-[#0b1510]/70 backdrop-blur-xl shrink-0 h-full ${
+                        mobileView === 'chat' ? 'hidden lg:flex lg:flex-col' : 'flex flex-col'
+                      }`}
+                    >
+                      <ChatListPane />
+                    </section>
 
-                  <ContactProfileDrawer />
-                </>
-              )}
+                    <section
+                      aria-label="Active conversation"
+                      className={`flex-1 min-w-0 h-full ${
+                        mobileView === 'list' ? 'hidden lg:flex lg:flex-col' : 'flex flex-col'
+                      }`}
+                    >
+                      <ChatViewPane />
+                    </section>
 
-              {activeTab === 'status' && <StatusPane />}
-              {activeTab === 'calls' && <CallsPane />}
-              {activeTab === 'security' && <SecurityCenterScreen />}
-              {activeTab === 'settings' && <SettingsScreen />}
+                    <ContactProfileDrawer />
+                  </>
+                )}
+
+                {activeTab === 'status' && <StatusPane />}
+                {activeTab === 'calls' && <CallsPane />}
+                {activeTab === 'security' && <SecurityCenterScreen />}
+                {activeTab === 'admin' && <AdminConsoleScreen />}
+                {activeTab === 'settings' && <SettingsScreen />}
+              </div>
             </main>
 
             {/* Mobile Bottom Navigation Bar */}
             {showMobileBottomNav && (
               <nav
                 aria-label="Mobile navigation"
-                className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-16 px-2 grid grid-cols-5 items-center bg-white/92 dark:bg-[#0b0f22]/92 backdrop-blur-xl border-t border-slate-200/80 dark:border-white/[0.08]"
+                className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-16 px-1.5 grid grid-cols-6 items-center bg-white/92 dark:bg-[#0a130e]/92 backdrop-blur-xl border-t border-slate-200/80 dark:border-white/[0.08]"
               >
                 {NAV_ITEMS.map((item) => {
                   const Icon = item.icon;

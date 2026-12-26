@@ -9,6 +9,7 @@ import {
   type MainTab,
   type MessageAttachment,
   type MessageType,
+  type PlatformSettings,
   type PublicKeyBundle,
   type SecuritySettings,
   type StatusUpdate,
@@ -45,13 +46,13 @@ function loadSavedPrefs(): { mode: ThemeMode; accent: AccentThemeId } {
       const parsed = JSON.parse(raw);
       return {
         mode: parsed.mode || 'dark',
-        accent: parsed.accent || 'indigo',
+        accent: parsed.accent || 'tla',
       };
     }
   } catch {
     // Default theme
   }
-  return { mode: 'dark', accent: 'indigo' };
+  return { mode: 'dark', accent: 'tla' };
 }
 
 function savePrefs(mode: ThemeMode, accent: AccentThemeId) {
@@ -71,14 +72,16 @@ interface AppState {
   mobileView: 'list' | 'chat';
   authToken: string | null;
   currentUser: UserProfile | null;
+  pendingUser: UserProfile | null;
   deviceKeys: StoredDeviceKeys | null;
   isLocked: boolean;
   appBlurred: boolean;
 
-  // Theme & Call Quality
+  // Theme, Call Quality & Admin-controlled platform settings
   themeMode: ThemeMode;
   accentTheme: AccentThemeId;
   defaultCallProfile: 'gulf-smooth' | 'saver' | 'hd';
+  platformSettings: PlatformSettings;
 
   // Directory & Real-time presence
   users: Record<string, UserProfile>;
@@ -132,8 +135,11 @@ interface AppState {
   pushToast: (toast: Omit<ToastItem, 'id'>) => void;
   dismissToast: (id: string) => void;
 
-  // Auth / Demo bootstrapping
+  // Auth / Demo / Admin bootstrapping
   signInDemo: (userId?: 'user-maya' | 'user-david') => Promise<void>;
+  signInAdmin: () => Promise<void>;
+  setPendingUser: (user: UserProfile | null) => void;
+  setPlatformSettings: (settings: PlatformSettings) => void;
   completeAuth: (user: UserProfile, token: string, needsProfileSetup: boolean) => Promise<void>;
   updateCurrentProfile: (updates: Partial<UserProfile>) => void;
   switchDemoAccount: (userId: 'user-maya' | 'user-david') => Promise<void>;
@@ -169,6 +175,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   mobileView: 'list',
   authToken: null,
   currentUser: null,
+  pendingUser: null,
   deviceKeys: null,
   isLocked: false,
   appBlurred: false,
@@ -176,6 +183,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   themeMode: initialPrefs.mode,
   accentTheme: initialPrefs.accent,
   defaultCallProfile: 'gulf-smooth',
+  platformSettings: {
+    requireAdminApproval: true,
+    announcementBanner: '',
+    defaultCallProfile: 'gulf-smooth',
+    defaultAccentTheme: 'tla',
+    maxGroupSize: 256,
+    defaultDisappearingSec: 0,
+  },
 
   users: { ...SEED_USERS },
   peerKeyBundles: {},
@@ -260,12 +275,32 @@ export const useAppStore = create<AppState>((set, get) => ({
     const user = SEED_USERS[userId] || SEED_USERS['user-maya'];
     const keys = await loadOrCreateDeviceKeys(user.id);
     const bundle = extractPublicBundle(keys);
-    const updatedUser: UserProfile = { ...user, keyBundle: bundle };
+    let token: string | null = null;
+    try {
+      const res = await fetch('/api/auth/demo-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        token = data.token || null;
+      }
+    } catch {
+      // Offline fallback
+    }
+    const updatedUser: UserProfile = {
+      ...user,
+      accountRole: user.id === 'user-david' ? 'moderator' : 'member',
+      approvalStatus: 'approved',
+      keyBundle: bundle,
+    };
 
     set((s) => ({
       currentUser: updatedUser,
+      pendingUser: null,
       deviceKeys: keys,
-      authToken: null,
+      authToken: token,
       screen: 'main',
       activeTab: 'chats',
       users: { ...s.users, [user.id]: updatedUser },
@@ -290,16 +325,71 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
 
+  signInAdmin: async () => {
+    const keys = await loadOrCreateDeviceKeys('user-admin');
+    const bundle = extractPublicBundle(keys);
+    try {
+      const res = await fetch('/api/auth/demo-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: 'user-admin' }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not start admin session.');
+      const adminProfile: UserProfile = {
+        id: data.user.id,
+        name: data.user.name,
+        phone: data.user.phone,
+        email: data.user.email,
+        country: data.user.country,
+        about: data.user.about,
+        avatarUrl: data.user.avatarUrl,
+        accountRole: 'admin',
+        approvalStatus: 'approved',
+        verified: true,
+        lastSeen: Date.now(),
+        keyBundle: bundle,
+      };
+      set((s) => ({
+        currentUser: adminProfile,
+        pendingUser: null,
+        deviceKeys: keys,
+        authToken: data.token,
+        screen: 'main',
+        activeTab: 'admin',
+        users: { ...s.users, [adminProfile.id]: adminProfile },
+      }));
+      get().initSocket();
+      get().pushToast({
+        title: 'Admin console ready',
+        description: 'Zero-knowledge policy active: private chats remain locked.',
+        tone: 'success',
+      });
+    } catch (err) {
+      get().pushToast({
+        title: 'Admin sign-in failed',
+        description: err instanceof Error ? err.message : 'Server unreachable.',
+        tone: 'error',
+      });
+    }
+  },
+
+  setPendingUser: (pendingUser) => set({ pendingUser }),
+  setPlatformSettings: (platformSettings) =>
+    set({ platformSettings, defaultCallProfile: platformSettings.defaultCallProfile }),
+
   completeAuth: async (user, token, needsProfileSetup) => {
     const keys = await loadOrCreateDeviceKeys(user.id);
     const bundle = extractPublicBundle(keys);
     const hydrated: UserProfile = { ...user, keyBundle: bundle };
     set((s) => ({
       currentUser: hydrated,
+      pendingUser: null,
       deviceKeys: keys,
       authToken: token,
       users: { ...s.users, [user.id]: hydrated },
       peerKeyBundles: { ...s.peerKeyBundles, [user.id]: bundle },
+      activeTab: user.accountRole === 'admin' ? 'admin' : 'chats',
       screen: needsProfileSetup ? 'profile-setup' : 'main',
     }));
     // Publish public key bundle to relay
@@ -355,6 +445,26 @@ export const useAppStore = create<AppState>((set, get) => ({
     socket.off('typing');
     socket.off('call:incoming');
     socket.off('call:hangup');
+    socket.off('platform:settings');
+    socket.off('registration:updated');
+
+    socket.on('platform:settings', (settings: PlatformSettings) => {
+      if (settings) {
+        set({ platformSettings: settings, defaultCallProfile: settings.defaultCallProfile });
+      }
+    });
+
+    socket.on('registration:updated', (payload: { userId: string; status: string; user: UserProfile; token?: string }) => {
+      const pending = get().pendingUser;
+      if (pending && pending.id === payload.userId && payload.status === 'approved' && payload.token) {
+        get().completeAuth(payload.user, payload.token, false);
+        get().pushToast({
+          title: 'Account approved!',
+          description: 'Welcome to Meetup by TLA.',
+          tone: 'success',
+        });
+      }
+    });
 
     socket.on('presence:update', (payload: { onlineUserIds: string[] }) => {
       if (Array.isArray(payload?.onlineUserIds)) {

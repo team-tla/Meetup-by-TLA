@@ -5,10 +5,14 @@ export type ThemeMode = 'dark' | 'light' | 'system';
 export type AppScreen =
   | 'onboarding'
   | 'auth'
+  | 'pending-approval'
   | 'profile-setup'
   | 'main';
 
-export type MainTab = 'chats' | 'status' | 'calls' | 'settings' | 'security';
+export type MainTab = 'chats' | 'status' | 'calls' | 'settings' | 'security' | 'admin';
+
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
+export type UserRole = 'member' | 'moderator' | 'admin';
 
 export interface PublicKeyBundle {
   identityKey: JsonWebKey;
@@ -33,12 +37,41 @@ export interface UserProfile {
   id: string;
   name: string;
   phone: string;
+  email?: string;
+  country?: string;
   about: string;
   avatarUrl: string;
   role?: string;
+  accountRole?: UserRole;
+  approvalStatus?: ApprovalStatus;
   verified?: boolean;
   lastSeen: number;
+  createdAt?: number;
   keyBundle?: PublicKeyBundle;
+}
+
+export interface PlatformSettings {
+  requireAdminApproval: boolean;
+  announcementBanner: string;
+  defaultCallProfile: 'gulf-smooth' | 'saver' | 'hd';
+  defaultAccentTheme: AccentThemeId;
+  maxGroupSize: number;
+  defaultDisappearingSec: number;
+}
+
+export interface AdminUserRecord {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  country: string;
+  about: string;
+  avatarUrl: string;
+  accountRole: UserRole;
+  approvalStatus: ApprovalStatus;
+  createdAt: number;
+  lastSeen: number;
+  online: boolean;
 }
 
 export type MessageType =

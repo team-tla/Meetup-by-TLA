@@ -2,38 +2,39 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --accent: #6366f1;
-  --accent-secondary: #8b5cf6;
-  --accent-glow: rgba(99, 102, 241, 0.30);
-  --accent-soft: rgba(99, 102, 241, 0.10);
-  --accent-bubble: linear-gradient(135deg, #4f46e5 0%, #6d28d9 100%);
+  --accent: #2e7d32;
+  --accent-secondary: #d00000;
+  --accent-mint: #c4e6d8;
+  --accent-glow: rgba(46, 125, 50, 0.32);
+  --accent-soft: rgba(0, 84, 48, 0.10);
+  --accent-bubble: linear-gradient(135deg, #005430 0%, #538830 100%);
 
-  --surface-canvas: #f3f5fa;
-  --surface-card: rgba(255, 255, 255, 0.86);
-  --surface-elevated: rgba(255, 255, 255, 0.96);
-  --surface-hairline: rgba(15, 23, 42, 0.08);
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
+  --surface-canvas: #f4f7f5;
+  --surface-card: rgba(255, 255, 255, 0.88);
+  --surface-elevated: rgba(255, 255, 255, 0.97);
+  --surface-hairline: rgba(0, 54, 30, 0.09);
+  --text-primary: #0b1912;
+  --text-secondary: #334c3e;
+  --text-muted: #567062;
   --neu-shadow:
-    6px 6px 16px rgba(15, 23, 42, 0.08),
-    -5px -5px 14px rgba(255, 255, 255, 0.92),
-    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    6px 6px 16px rgba(0, 42, 24, 0.08),
+    -5px -5px 14px rgba(255, 255, 255, 0.94),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .dark {
-  --accent-soft: rgba(99, 102, 241, 0.16);
-  --surface-canvas: #070812;
-  --surface-card: rgba(16, 20, 38, 0.72);
-  --surface-elevated: rgba(22, 27, 50, 0.88);
-  --surface-hairline: rgba(255, 255, 255, 0.08);
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #8b98b8;
+  --accent-soft: rgba(83, 136, 48, 0.18);
+  --surface-canvas: #070d0a;
+  --surface-card: rgba(14, 24, 19, 0.78);
+  --surface-elevated: rgba(20, 33, 26, 0.92);
+  --surface-hairline: rgba(196, 230, 216, 0.10);
+  --text-primary: #f1f7f4;
+  --text-secondary: #c7dad0;
+  --text-muted: #88a495;
   --neu-shadow:
-    8px 10px 22px rgba(2, 4, 12, 0.65),
-    -4px -4px 14px rgba(255, 255, 255, 0.035),
-    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    8px 10px 22px rgba(2, 8, 5, 0.7),
+    -4px -4px 14px rgba(196, 230, 216, 0.03),
+    inset 0 1px 0 rgba(196, 230, 216, 0.08);
 }
 
 @layer base {
@@ -61,23 +62,23 @@
 
 /* Subtle 3% tactile grain texture overlay */
 .tla-grain {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0);
+  background-image: radial-gradient(rgba(196, 230, 216, 0.04) 1px, transparent 0);
   background-size: 24px 24px;
 }
 
 .dark .tla-backdrop {
   background:
-    radial-gradient(65% 55% at 12% 8%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 68%),
-    radial-gradient(50% 45% at 88% 12%, color-mix(in srgb, var(--accent-secondary) 14%, transparent), transparent 70%),
-    radial-gradient(45% 40% at 50% 96%, rgba(168, 85, 247, 0.08), transparent 72%),
-    #070812;
+    radial-gradient(62% 55% at 10% 8%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 68%),
+    radial-gradient(46% 42% at 90% 10%, rgba(175, 0, 0, 0.13), transparent 70%),
+    radial-gradient(48% 42% at 50% 98%, rgba(196, 230, 216, 0.06), transparent 72%),
+    #070d0a;
 }
 
 .tla-backdrop {
   background:
-    radial-gradient(60% 50% at 12% 8%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 68%),
-    radial-gradient(48% 45% at 88% 12%, color-mix(in srgb, var(--accent-secondary) 9%, transparent), transparent 70%),
-    #f3f5fa;
+    radial-gradient(60% 50% at 12% 8%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 68%),
+    radial-gradient(45% 40% at 88% 12%, rgba(208, 0, 0, 0.06), transparent 70%),
+    #f4f7f5;
 }
 
 /* Glassmorphism surface */
